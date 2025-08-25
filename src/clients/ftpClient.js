@@ -13,7 +13,7 @@ async function pullNewFiles(localInbox) {
       password: process.env.FTP_PASSWORD,
       secure: false
     });
-    await client.cd(process.env.FTP_REMOTE_DIR || '/');
+    await client.cd(process.env.FTP_REMOTE_DIR || '/leads');
     const list = await client.list();
     const targets = list.filter(f => f.isFile && /\.(json|txt|csv)$/i.test(f.name));
     const downloaded = [];
