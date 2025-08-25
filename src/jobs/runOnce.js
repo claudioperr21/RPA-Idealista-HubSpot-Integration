@@ -3,13 +3,14 @@ const fs = require('fs');
 const { pullNewFiles } = require('../clients/ftpClient');
 const { parseFile } = require('../ingest/parseLeadFile');
 const { processLead } = require('../services/processLead');
-const { ensureContactProps } = require('../utils/hubspotSchema');
+const { ensureContactProps, ensureDealProps } = require('../utils/hubspotSchema');
 const log = require('../utils/logger');
 const pLimit = require('p-limit');
 const { CONCURRENCY } = require('../config/constants');
 
 (async function main() {
-  await ensureContactProps(); // fail fast if properties aren't set up
+  await ensureContactProps();
+  await ensureDealProps(); // NEW
   const inbox = path.resolve('data/inbox');
   const processed = path.resolve('data/processed');
   const dead = path.resolve('data/deadletter');

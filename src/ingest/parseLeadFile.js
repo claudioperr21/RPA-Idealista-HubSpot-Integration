@@ -15,7 +15,9 @@ function normalizeLead(rawLead, ilc) {
     email: (rawLead.leadContactEmail || '').toLowerCase(),
     phoneFull: phonePrefix && phone ? `+${phonePrefix}${phone}` : undefined,
     leadDateISO: toISO(rawLead.leadDate),
-    message: rawLead.leadMessage || ''
+    message: rawLead.leadMessage || '',
+    // NEW: mark these leads as coming from Idealista (FTP feed)
+    source: 'Idealista'
   };
 }
 

@@ -10,11 +10,16 @@ Pulls lead files from Idealista FTP, routes BCN/MAD by ILC, upserts **contacts**
 5) Cron loop: `npm run schedule`
 
 ## Preflight
-Before first run, ensure the following **Contact** properties exist in HubSpot with the exact API names:
+Before first run, ensure the following properties exist in HubSpot with the exact API names:
+
+**Contact properties:**
 1) rpa_mark_as_marketing (checkbox)
 2) bcn__lead_source (dropdown; includes option "Marketplace")
 3) bcn_marketplace_level_2 (dropdown; includes option "Idealista")
 4) bcn__fecha_de_contacto__manual_ (date)
+
+**Deal properties:**
+5) deal_source (dropdown; includes option "Idealista" for yellow badge)
 
 Run: `npm run preflight`
 
@@ -27,6 +32,8 @@ Run: `npm run preflight`
 - `platform_level_2__marketplaces___bcn_boutique_` = "Idealista"
 - `bcn__fecha_de_contacto__manual_` = YYYY-MM-DD
 - Optional helpers: `entry_point`, `lead_origin___high_level_`, `ya_estaba_en_el_crm_`
+
+**Scope control:** The yellow badge and the "Idealista – …" deal name prefix are applied **only** when a lead's `source` is in `DEAL_BADGE_SOURCES` (default: `Idealista`). Leads from other sources will keep a neutral name (`Enquiry – …`) and no badge.
 
 > Use your single workflow trigger property (e.g., `rpa_mark_as_marketing=true`) to mark contacts as Marketing.
 
