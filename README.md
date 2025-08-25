@@ -5,8 +5,18 @@ Pulls lead files from Idealista FTP, routes BCN/MAD by ILC, upserts **contacts**
 ## Quick start
 1) Copy `env.example` to `.env` and fill values.  
 2) `npm i`  
-3) Run once: `npm run once`  
-4) Cron loop: `npm run schedule`
+3) Run preflight check: `npm run preflight`
+4) Run once: `npm run once`  
+5) Cron loop: `npm run schedule`
+
+## Preflight
+Before first run, ensure the following **Contact** properties exist in HubSpot with the exact API names:
+1) rpa_mark_as_marketing (checkbox)
+2) bcn__lead_source (dropdown; includes option "Marketplace")
+3) bcn_marketplace_level_2 (dropdown; includes option "Idealista")
+4) bcn__fecha_de_contacto__manual_ (date)
+
+Run: `npm run preflight`
 
 ### Routing
 - ILC Madrid → **Hubs B2C – Carabanchel** → Stage: **Form Submitted** → Owner: **Jaime Orna**  
