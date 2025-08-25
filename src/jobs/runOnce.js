@@ -1,0 +1,40 @@
+const path = require('path');
+const fs = require('fs');
+const { pullNewFiles } = require('../clients/ftpClient');
+const { parseFile } = require('../ingest/parseLeadFile');
+const { processLead } = require('../services/processLead');
+const log = require('../utils/logger');
+const pLimit = require('p-limit');
+const { CONCURRENCY } = require('../config/constants');
+
+(async function main() {
+  const inbox = path.resolve('data/inbox');
+  const processed = path.resolve('data/processed');
+  const dead = path.resolve('data/deadletter');
+  [inbox, processed, dead].forEach(d => fs.mkdirSync(d, { recursive: true }));
+
+  const files = await pullNewFiles(inbox);
+  if (!files.length) {
+    log.info('No new files found on FTP.');
+    return;
+  }
+
+  for (const file of files) {
+    try {
+      const leads = parseFile(file);
+      const limit = pLimit(CONCURRENCY);
+      await Promise.all(
+        leads.map(l => limit(() => processLead(l)))
+      );
+      fs.renameSync(file, path.join(processed, path.basename(file)));
+      log.info(`Moved to processed: ${path.basename(file)}`);
+    } catch (e) {
+      const errPath = path.join(dead, path.basename(file) + '.error.json');
+      fs.writeFileSync(errPath, JSON.stringify({ message: e.message, stack: e.stack }, null, 2));
+      log.error(`File failed → ${errPath}`);
+    }
+  }
+})().catch(e => {
+  log.error(e);
+  process.exit(1);
+});

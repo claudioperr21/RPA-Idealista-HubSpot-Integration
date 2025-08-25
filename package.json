@@ -1,0 +1,19 @@
+{
+  "name": "rpa-idealista-hubspot-integration",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "src/jobs/runOnce.js",
+  "scripts": {
+    "dev": "node -r dotenv/config src/jobs/runOnce.js",
+    "once": "node -r dotenv/config src/jobs/runOnce.js",
+    "schedule": "node -r dotenv/config src/jobs/schedule.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.2",
+    "basic-ftp": "^5.0.5",
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3",
+    "p-limit": "^6.1.0",
+    "p-retry": "^6.2.0"
+  }
+}
