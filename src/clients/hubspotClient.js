@@ -1,5 +1,4 @@
 const axios = require('axios').default;
-const pRetry = require('p-retry');
 const { RETRY_ATTEMPTS } = require('../config/constants');
 
 const hub = axios.create({
@@ -8,13 +7,16 @@ const hub = axios.create({
   timeout: 15000
 });
 
-function retryable(fn) {
-  return pRetry(fn, {
-    retries: RETRY_ATTEMPTS,
-    minTimeout: 800,
-    factor: 2,
-    randomize: true
-  });
+async function retryable(fn, retries = RETRY_ATTEMPTS) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (i === retries - 1) throw error;
+      const delay = Math.min(800 * Math.pow(2, i), 5000);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
 }
 
 async function searchContactByEmail(email) {
