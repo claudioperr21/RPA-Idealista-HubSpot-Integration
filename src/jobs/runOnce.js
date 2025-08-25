@@ -5,7 +5,7 @@ const { parseFile } = require('../ingest/parseLeadFile');
 const { processLead } = require('../services/processLead');
 const { ensureContactProps, ensureDealProps } = require('../utils/hubspotSchema');
 const log = require('../utils/logger');
-const pLimit = require('p-limit');
+const { createLimit } = require('../utils/concurrency');
 const { CONCURRENCY } = require('../config/constants');
 
 (async function main() {
@@ -25,9 +25,9 @@ const { CONCURRENCY } = require('../config/constants');
   for (const file of files) {
     try {
       const leads = parseFile(file);
-      const limit = pLimit(CONCURRENCY);
+      const limit = createLimit(CONCURRENCY);
       await Promise.all(
-        leads.map(l => limit(() => processLead(l)))
+        leads.map(l => limit.run(() => processLead(l)))
       );
       fs.renameSync(file, path.join(processed, path.basename(file)));
       log.info(`Moved to processed: ${path.basename(file)}`);
