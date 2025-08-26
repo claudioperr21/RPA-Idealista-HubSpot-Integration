@@ -1,93 +1,178 @@
 # RPA Idealista → HubSpot Integration
 
-Pulls lead files from Idealista FTP, routes BCN/MAD by ILC, upserts **contacts** (as Marketing via your workflow trigger) and creates **deals**, associates them, and logs failures to a dead-letter folder.
+Automated lead processing from Idealista FTP feeds to HubSpot CRM with intelligent routing to Madrid and Barcelona pipelines.
 
-## Quick start
-1) Copy `env.example` to `.env` and fill values.  
-2) `npm i`  
-3) Run preflight check: `npm run preflight`
-4) Run once: `npm run once`  
-5) Cron loop: `npm run schedule`
+## Features
 
-## Preflight
-Before first run, ensure the following properties exist in HubSpot with the exact API names:
+- **FTP Integration**: Monitors Idealista FTP for new lead files
+- **Intelligent Routing**: Routes leads to Madrid or Barcelona based on ILC codes
+- **HubSpot Integration**: Creates contacts and deals with proper associations
+- **Community Mapping**: Parses community preferences from REF. CLIENTE for Barcelona leads
+- **Earliest Date Preservation**: Maintains the earliest contact date for BCN leads
+- **Owner Assignment**: Automatically assigns Jaime (Madrid) or Gaby (Barcelona) as contact/deal owners
 
-**Contact properties:**
-1) rpa_mark_as_marketing (checkbox)
-2) bcn__lead_source (dropdown; includes option "Marketplace")
-3) bcn_marketplace_level_2 (dropdown; includes option "Idealista")
-4) bcn__fecha_de_contacto__manual_ (date)
+## Setup
 
-**Deal properties:**
-5) deal_source (dropdown; includes option "Idealista" for yellow badge)
+### Environment Variables
 
-Run: `npm run preflight`
+Create a `.env` file with:
 
-### Routing
-- ILC Madrid → **Hubs B2C – Carabanchel** → Stage: **Form Submitted** → Owner: **Jaime Orna**  
-- ILC Barcelona → **Boutique Barcelona (Spain)** → Stage: **Enquire** → Owner: **Gaby Noiran**
+```env
+# FTP Configuration
+FTP_HOST=your-ftp-host
+FTP_USER=your-ftp-username
+FTP_PASS=your-ftp-password
+FTP_INBOX_PATH=/inbox
 
-### HubSpot properties pushed
-- `bcn__lead_source` = "Marketplace"
-- `platform_level_2__marketplaces___bcn_boutique_` = "Idealista"
-- `bcn__fecha_de_contacto__manual_` = YYYY-MM-DD
-- Optional helpers: `entry_point`, `lead_origin___high_level_`, `ya_estaba_en_el_crm_`
+# HubSpot Configuration
+HUBSPOT_PRIVATE_APP_TOKEN=your-hubspot-token
 
-**Scope control:** The yellow badge and the "Idealista – …" deal name prefix are applied **only** when a lead's `source` is in `DEAL_BADGE_SOURCES` (default: `Idealista`). Leads from other sources will keep a neutral name (`Enquiry – …`) and no badge.
+# ILC Codes (Customer codes from Idealista)
+ILC_MADRID=ilc31ea33ed951f2d8ab58af499d415a180f4d3f958
+ILC_BARCELONA=ilce2bfd81590ca7c529a2e82de1bd6278b84d3919e
 
-> Use your single workflow trigger property (e.g., `rpa_mark_as_marketing=true`) to mark contacts as Marketing.
+# HubSpot Owners
+OWNER_JAIME_ID=1845916920
+OWNER_GABY_ID=1852943042
 
-## ✅ HubSpot Workflow Status — RPA: Promote to Marketing (Idealista)
+# HubSpot Pipelines
+MADRID_PIPELINE_ID=569310661
+MADRID_STAGE_FORM_SUBMITTED=850626548
+BCN_PIPELINE_ID=569310661
+BCN_STAGE_ENQUIRE=850626548
 
-**Status:** ON (live)  
-**Object:** Contact  
-**Purpose:** Automatically convert Idealista-synced contacts from *Non-marketing* to *Marketing*.
+# Contact property for high-level lead origin (single-line text)
+LEAD_ORIGIN_PROP=rpa_lead_origin_high_level
+LEAD_ORIGIN_VALUE="ILS & Marketplaces"
 
-### How it operates
-1. **Trigger type:** *Record meets a set of filter conditions*  
-2. **Enrollment filter:** `rpa_mark_as_marketing = true`
-3. **Re-enrollment:** **Enabled** (enrolls again if the flag is flipped to true in the future)
-4. **Actions:**
-   - **Set marketing contact status → Set as marketing**
-   - *(Optional, recommended)* `rpa_marketing_set_at` (Date) ← set to **Now**
-   - *(Optional)* Clear flag: `rpa_mark_as_marketing = false` (keeps field tidy)
-
-### Relation to the code
-- The integration sets `rpa_mark_as_marketing: "true"` during **contact upsert** (`src/config/mapping.js`).
-- The workflow reacts and promotes the contact to **Marketing**; no extra API scopes are needed.
-- BCN analytics properties (if present in the portal) are set only for BCN-routed leads:
-  - `bcn__lead_source = "Marketplace"`
-  - `bcn_marketplace_level_2 = "Idealista"`
-  - `bcn__fecha_de_contacto__manual_ = <YYYY-MM-DD>`
-
-### Preflight guard
-`npm run preflight` verifies these **Contact** properties exist:
-1) `rpa_mark_as_marketing` (checkbox)  
-2) `bcn__lead_source` (dropdown)  
-3) `bcn_marketplace_level_2` (dropdown)  
-4) `bcn__fecha_de_contacto__manual_` (date)
-
-### Test it quickly
-```bash
-# Create/Upsert a test contact that should be promoted to Marketing
-curl -s -X POST \
-  -H "Authorization: Bearer $HUBSPOT_PRIVATE_APP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"properties":{
-        "email":"workflow.test+idealista@example.com",
-        "firstname":"Workflow","lastname":"Test",
-        "rpa_mark_as_marketing":"true",
-        "bcn__lead_source":"Marketplace",
-        "bcn_marketplace_level_2":"Idealista",
-        "bcn__fecha_de_contacto__manual_":"2025-08-25"
-      }}' \
-  https://api.hubapi.com/crm/v3/objects/contacts
+# Optional: Enforce BCN optional properties validation
+ENFORCE_BCN_OPTIONALS=false
 ```
 
-Then open the contact in HubSpot → confirm **Marketing contact = Marketing** and (if configured) the date stamp and cleared flag.
+### HubSpot Properties
 
-### Operability
+The integration requires these **Contact** properties in HubSpot:
 
-* **Monitor:** HubSpot → Automation → Workflows → Enrollments & History
-* **Pause/Resume:** Use the workflow's **Turn off/On** button (no code change needed)
-* **Scope limiting (optional):** Add filter `entry_point contains "Idealista"` or (`bcn__lead_source = Marketplace` AND `bcn_marketplace_level_2 = Idealista`) if you only want Idealista leads to be auto-promoted.
+- `rpa__mark_as_marketing` (Checkbox) - Marketing trigger flag
+- `rpa_lead_origin_high_level` (Single-line text) - Lead origin classification
+- `ya_estaba_en_el_crm_` (Dropdown) - Already in CRM status
+- `entry_point` (Dropdown) - Lead entry point (Idealista, Idealista-BCN, etc.)
+
+**Deal** properties:
+- `dealname` (Single-line text)
+- `amount` (Number)
+- `hubspot_owner_id` (Number)
+- `pipeline` (Number)
+- `dealstage` (Number)
+
+## Usage
+
+### Development
+
+```bash
+npm install
+npm run preflight  # Verify HubSpot properties
+npm run once       # Process one batch of files
+```
+
+### Production (Fly.io)
+
+```bash
+flyctl deploy
+```
+
+## HubSpot Properties Pushed
+
+### Core Properties (All Leads)
+- **Email, First Name, Last Name, Phone** - Basic contact info
+- **Marketing Flag** - `rpa__mark_as_marketing` = "true"
+- **Lead Origin** - `rpa_lead_origin_high_level` = "ILS & Marketplaces"
+- **Already in CRM** - `ya_estaba_en_el_crm_` = "No"
+- **Entry Point** - `entry_point` = "Idealista" (MAD) or "Idealista-BCN" (BCN)
+- **Contact Owner** - `hubspot_owner_id` = Jaime (MAD) or Gaby (BCN)
+
+### Deal Properties
+- **Deal Name** - `dealname` = "Idealista – [Contact Name]"
+- **Owner** - `hubspot_owner_id` = Jaime (MAD) or Gaby (BCN)
+- **Pipeline** - Routes to Madrid or Barcelona pipeline
+- **Stage** - Sets appropriate stage for each pipeline
+
+## Owner & Deal creation policy
+
+- **Barcelona** → Contact owner **Gaby Noiran** and **Deal owner** **Gaby** in the pipeline **Boutique Barcelona (Spain)**, stage **Enquire**.  
+- **Madrid** → Contact owner **Jaime Orna** and **Deal owner** **Jaime** in **Hubs B2C – Carabanchel**, stage **Form Submitted**.
+
+> Fix applied: previously some Madrid leads were assigned to **Gaby** and **no Barcelona deals** were created (contacts only). The code now enforces owners by routing and always creates a deal for BCN. Additionally, Barcelona leads now correctly route to the **Boutique Barcelona (Spain)** pipeline instead of the Madrid pipeline.
+
+## Barcelona Boutique Info (Contact properties)
+
+When a lead is routed to **Barcelona**, the integration populates these **Contact** properties:
+
+- **[BCN] Fecha de contacto (manual)** — `bcn__fecha_de_contacto__manual_` *(earliest date kept)*
+- **[BCN] Lead Source** — `bcn__lead_source` = `Marketplace`
+- **[BCN] Marketplace Level 2** — `platform_level_2__marketplaces___bcn_boutique_` = `Idealista`
+- **[BCN] Brokers Level 2** — `platform_level_2__brokers___bcn_boutique_`
+- **[BCN] Community Preference** — `bcn__community_preference` (e.g., Monumental, Sagrada Familia, Poblenou, La Pedrera, Sant Antoni, Tetuan, Poble Sec, Park Güell, Gracia, Parlament)
+- **Age Range** — `age_range`
+- **Desired Check-in Date** — `desired_check_in_date`
+- **Desired Check-out Date** — `desired_check_out_date`
+- **[BCN] Unit Type Preferred** — `bcn__unit_type_preferred`
+- **[BCN] Coliving Room Budget** — `bcn__coliving_room_budget`
+- **[BCN] Private Apartment Budget** — `bcn__private_apartment_budget`
+- **Desired Length of Stay** — `desired_length_of_stay`
+- **Additional message [Barcelona]** — `additional_message_barcelona_`
+- **Renewal status** — `renewal_status`
+- **Birthday** — `birthday`
+- **Procedence** — `procedence`
+- **Actual status (BCN)** — `actual_status__bcn_`
+- **Language of preference** — `language_of_preference`
+
+**Contact owner** is set automatically via `hubspot_owner_id`:
+- **BCN → Gaby Noiran** (`OWNER_GABY_ID`)
+- **MAD → Jaime Orna** (`OWNER_JAIME_ID`)
+
+**Card visibility hook:** The integration sets Contact property `${BUILDING_OF_INTEREST_BCN_PROP}` to **"${BUILDING_OF_INTEREST_BCN_VALUE}"** for **Barcelona** leads only (ILC_BARCELONA = ilce2bfd81590ca7c529a2e82de1bd6278b84d3919e).  
+Use this in Record customization → Conditional logic to show the *Barcelona Boutique Info* card.  
+It is **never** set on Madrid, preventing accidental display there.
+
+## Testing
+
+### Preflight Check
+
+```bash
+npm run preflight
+```
+
+This validates that all required HubSpot properties exist and have the correct options.
+
+### Manual Testing
+
+Create test files in `data/inbox/` and run:
+
+```bash
+npm run once
+```
+
+## Architecture
+
+- **FTP Client**: Monitors for new lead files
+- **Lead Parser**: Extracts and normalizes lead data
+- **Router**: Routes leads to Madrid or Barcelona based on ILC codes
+- **HubSpot Client**: Creates/updates contacts and deals
+- **Deduplication**: Prevents duplicate processing via `.ledger.json`
+
+## Error Handling
+
+- **FTP Errors**: Retries with exponential backoff
+- **HubSpot API Errors**: Retries with exponential backoff
+- **Missing Properties**: Preflight check prevents runtime errors
+- **Duplicate Leads**: Automatically skipped via deduplication store
+
+## Monitoring
+
+The application logs all operations with timestamps and error details. Check logs for:
+
+- FTP connection status
+- Files processed
+- HubSpot API calls
+- Errors and retries

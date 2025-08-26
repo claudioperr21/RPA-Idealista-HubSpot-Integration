@@ -1,0 +1,25 @@
+{
+  "customerCode": "ilc31ea33ed951f2d8ab58af499d415a180f4d3f958",
+  "customerProperties": [
+    {
+      "propertyLeads": [
+        {
+          "leadContactName": "John Doe",
+          "leadContactEmail": "john.doe@example.com",
+          "leadContactPhonePrefix": "+34",
+          "leadContactPhone": "612345678",
+          "leadDate": "2024-01-15T10:30:00Z",
+          "leadMessage": "I'm interested in this property. Please contact me."
+        },
+        {
+          "leadContactName": "Jane Smith",
+          "leadContactEmail": "jane.smith@example.com",
+          "leadContactPhonePrefix": "+34",
+          "leadContactPhone": "698765432",
+          "leadDate": "2024-01-15T14:20:00Z",
+          "leadMessage": "Can I schedule a viewing?"
+        }
+      ]
+    }
+  ]
+}

@@ -1,23 +1,28 @@
-const { ILC_MADRID, ILC_BARCELONA } = require('../config/constants');
-const pipelines = require('../config/pipelines');
-const owners = require('../config/owners');
+module.exports = function routeLead(ilcRaw) {
+  // Load environment variables dynamically to ensure they're available
+  const MAD_ILC = (process.env.ILC_MADRID || "").trim().toLowerCase();
+  const BCN_ILC = (process.env.ILC_BARCELONA || "").trim().toLowerCase();
+  
+  const ilc = (ilcRaw || "").trim().toLowerCase();
 
-module.exports = function routeLead(ilc) {
-  if (ilc === ILC_MADRID) {
+  if (ilc === BCN_ILC) {
     return {
-      city: 'MAD',
-      pipelineId: pipelines.MADRID.pipelineId,
-      stageId: pipelines.MADRID.stageId,
-      ownerId: owners.JAIME
+      city: "BCN",
+      ownerId: process.env.OWNER_GABY_ID,                  // Contact & Deal owner
+      pipelineId: process.env.BCN_PIPELINE_ID,
+      stageId: process.env.BCN_STAGE_ENQUIRE,
+      entryPoint: "Idealista-BCN"
     };
   }
-  if (ilc === ILC_BARCELONA) {
+  if (ilc === MAD_ILC) {
     return {
-      city: 'BCN',
-      pipelineId: pipelines.BCN.pipelineId,
-      stageId: pipelines.BCN.stageId,
-      ownerId: owners.GABY
+      city: "MAD",
+      ownerId: process.env.OWNER_JAIME_ID,                 // Contact & Deal owner
+      pipelineId: process.env.MADRID_PIPELINE_ID,
+      stageId: process.env.MADRID_STAGE_FORM_SUBMITTED,
+      entryPoint: "Idealista"
     };
   }
-  throw new Error(`Unknown ILC code: ${ilc}`);
+
+  throw new Error(`Unknown ILC for routing: ${ilcRaw}`);
 };
