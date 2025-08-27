@@ -193,3 +193,54 @@ We persist idempotency keys, file audit, and per-run metrics in Supabase.
 - `runs` and `run_events` provide health visibility
 
 > Rotate the `service_role` key periodically and whenever it has been shared externally. Never expose it to browsers.
+
+## Email Notifications
+
+The system sends automated email notifications to `claudio@nodeliving.es` for warnings and errors.
+
+### Notification Types
+
+- **⚠️ Warnings**: High failure rates, performance issues, health check failures
+- **🚨 Errors**: Lead processing failures, file processing errors, system errors
+- **💥 Critical**: Connectivity issues, authentication failures, unhandled errors
+
+### Configuration
+
+Set these environment variables:
+
+```env
+# Enable email notifications
+EMAIL_ENABLED=true
+
+# Email provider (gmail or smtp)
+EMAIL_PROVIDER=gmail
+
+# Gmail configuration
+EMAIL_USER=your-email@gmail.com
+EMAIL_APP_PASSWORD=your-gmail-app-password
+
+# From address
+EMAIL_FROM=rpa-alerts@nodeliving.es
+
+# Notification thresholds
+NOTIFICATION_COOLDOWN_MINUTES=30
+LEAD_FAILURE_RATE_THRESHOLD=50
+CONSECUTIVE_FAILURES_THRESHOLD=3
+FILE_FAILURES_THRESHOLD=2
+```
+
+### Testing
+
+Run the email notification test:
+
+```bash
+node test-email-notifications.js
+```
+
+### Features
+
+- **Cooldown System**: Prevents notification spam (30-minute cooldown for warnings/errors, 5-minute for critical)
+- **Smart Filtering**: Ignores duplicate lead errors, focuses on actionable issues
+- **Rich Templates**: HTML emails with detailed error information and stack traces
+- **Run Context**: Includes run IDs and metrics for debugging
+- **Automatic Analysis**: Analyzes run results and sends appropriate notifications

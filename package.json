@@ -8,6 +8,7 @@
     "dev": "node -r dotenv/config src/jobs/runOnce.js",
     "once": "node -r dotenv/config src/jobs/runOnce.js",
     "schedule": "node -r dotenv/config src/jobs/schedule.js",
+    "health": "node -r dotenv/config src/jobs/healthCheck.js",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -18,7 +19,8 @@
     "axios": "^1.7.2",
     "basic-ftp": "^5.0.5",
     "dotenv": "^16.4.5",
-    "node-cron": "^3.0.3"
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.9.12"
   },
   "devDependencies": {
     "jest": "^29.7.0"

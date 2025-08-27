@@ -10,10 +10,12 @@ const { CONCURRENCY } = require('../config/constants');
 const { startRun, finishRun, logEvent } = require('../repo/runsRepo');
 const { recordFileReceived, markFileProcessed, markFileDeadletter } = require('../repo/filesRepo');
 const { claimLead, markProcessed } = require('../repo/leadsRepo');
+const NotificationService = require('../services/notificationService');
 
 (async function main() {
   const runId = await startRun();
   const counters = { new_files: 0, processed_files: 0, leads_claimed: 0, leads_skipped: 0, leads_failed: 0 };
+  const errors = []; // Track errors for notification analysis
 
   try {
     await ensureContactProps();
@@ -79,10 +81,15 @@ const { claimLead, markProcessed } = require('../repo/leadsRepo');
               return result;
             } catch (error) {
               counters.leads_failed++;
+              errors.push({ type: 'lead', email: lead.email, error: error.message });
               await logEvent(runId, 'error', 'Lead processing failed', { 
                 email: lead.email, 
                 error: error.message 
               });
+              
+              // Send notification for lead processing errors
+              await NotificationService.handleLeadError(lead.email, error, runId);
+              
               throw error;
             }
           })
@@ -96,6 +103,7 @@ const { claimLead, markProcessed } = require('../repo/leadsRepo');
         
       } catch (e) {
         // Mark file as deadletter
+        errors.push({ type: 'file', filename, error: e.message });
         await markFileDeadletter(filename, { message: e.message, stack: e.stack });
         const errPath = path.join(dead, filename + '.error.json');
         fs.writeFileSync(errPath, JSON.stringify({ message: e.message, stack: e.stack }, null, 2));
@@ -104,18 +112,39 @@ const { claimLead, markProcessed } = require('../repo/leadsRepo');
           filename, 
           error: e.message 
         });
+        
+        // Send notification for file processing errors
+        await NotificationService.handleFileError(filename, e, runId);
       }
     }
   } catch (err) {
+    errors.push({ type: 'system', error: err.message });
     await logEvent(runId, 'error', 'runOnce failure', { 
       message: err.message, 
       stack: err.stack 
     });
+    
+    // Send notification for system errors
+    await NotificationService.handleSystemError(err, { runId, counters }, runId);
+    
     throw err;
   } finally {
     await finishRun(runId, counters);
+    
+    // Analyze run results and send appropriate notifications
+    await NotificationService.analyzeRunResults(runId, counters, errors);
   }
-})().catch(e => {
+})().catch(async (e) => {
   log.error(e);
+  
+  // Send critical notification for unhandled errors
+  await NotificationService.sendCritical(
+    'Unhandled System Error',
+    'The RPA system encountered an unhandled error and is shutting down',
+    e.stack,
+    { error: e.message },
+    null
+  );
+  
   process.exit(1);
 });
