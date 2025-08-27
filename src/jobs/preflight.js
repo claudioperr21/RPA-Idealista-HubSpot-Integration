@@ -1,4 +1,5 @@
 const { ensureContactProps, ensureDealProps, ensureBcnProps, ensureBuildingOfInterestBcn } = require("../utils/hubspotSchema");
+const { getSupabase } = require('../clients/supabaseClient');
 
 (async () => {
   // Check required environment variables
@@ -23,6 +24,15 @@ const { ensureContactProps, ensureDealProps, ensureBcnProps, ensureBuildingOfInt
   await ensureBuildingOfInterestBcn();   // NEW
   console.log("✅ HubSpot properties present (core + BCN set).");
   console.log("✅ BCN Building of Interest property verified.");
+
+  // Check Supabase connectivity
+  async function checkSupabase() {
+    const sb = getSupabase();
+    const { data, error } = await sb.from('runs').select('id').limit(1);
+    if (error) throw error;
+    console.log('✅ Supabase reachable');
+  }
+  await checkSupabase();
 })().catch(err => {
   console.error("❌ Preflight failed:", err.message);
   process.exit(1);

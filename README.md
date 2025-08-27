@@ -176,3 +176,20 @@ The application logs all operations with timestamps and error details. Check log
 - Files processed
 - HubSpot API calls
 - Errors and retries
+
+## Supabase persistence
+
+We persist idempotency keys, file audit, and per-run metrics in Supabase.
+
+- URL: `https://ihcnsetvkeqiarvplnno.supabase.co`
+- Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Fly secrets only)
+- Schema: `docs/sql/supabase_schema.sql`
+
+### Idempotency
+`sha256(email|leadDateISO|ilc)` → stored in `leads.hash`. If a duplicate arrives, we skip processing.
+
+### Audit
+- `files` tracks FTP files and status (`pending|processed|deadletter`)
+- `runs` and `run_events` provide health visibility
+
+> Rotate the `service_role` key periodically and whenever it has been shared externally. Never expose it to browsers.
