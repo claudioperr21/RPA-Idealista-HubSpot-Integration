@@ -32,7 +32,6 @@ module.exports = {
       props[BCN.BUILDING_OF_INTEREST] = BOI_VALUE;
 
       // Optional BCN props (only if present)
-      if (lead.bcn_brokers_level_2)         props[BCN.BROKERS_L2] = BCN_MAPPING.mapBrokersLevel2(lead.bcn_brokers_level_2); // Mapped
       if (lead.bcn_age_range)                props[BCN.AGE_RANGE] = BCN_MAPPING.mapAgeRange(lead.bcn_age_range); // Mapped
       if (lead.bcn_desired_checkin)          props[BCN.DESIRED_CHECKIN] = lead.bcn_desired_checkin;
       if (lead.bcn_desired_checkout)         props[BCN.DESIRED_CHECKOUT] = lead.bcn_desired_checkout;
