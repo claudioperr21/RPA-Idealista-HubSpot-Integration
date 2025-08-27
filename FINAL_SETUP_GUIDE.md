@@ -12,8 +12,8 @@ Create a `.env` file in your project root with these exact values:
 # ===== FTP =====
 FTP_HOST=ftp1.idealista.com
 FTP_USER=nodeliving
-FTP_PASSWORD=changeme
-FTP_REMOTE_DIR=/
+FTP_PASSWORD=kliWruj3
+FTP_REMOTE_DIR=/leads
 
 # ===== ROUTING (ILC codes) =====
 ILC_MADRID=ilc31ea33ed951f2d8ab58af499d415a180f4d3f958

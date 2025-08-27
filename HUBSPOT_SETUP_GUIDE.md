@@ -144,7 +144,7 @@ Create a `.env` file in your project root:
 FTP_HOST=ftp1.idealista.com
 FTP_USER=nodeliving
 FTP_PASSWORD=your_ftp_password
-FTP_REMOTE_DIR=/
+FTP_REMOTE_DIR=/leads
 
 # ===== ROUTING (ILC codes) =====
 ILC_MADRID=ilc31ea33ed951f2d8ab58af499d415a180f4d3f958
