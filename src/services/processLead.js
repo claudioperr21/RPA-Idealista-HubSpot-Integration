@@ -12,19 +12,30 @@ async function processLead(lead) {
     return { skipped: true };
   }
 
-  const contactPayload = map.contact({ lead, route });
-  const contact = await hub.upsertContact(contactPayload.properties);
+  try {
+    const contactPayload = map.contact({ lead, route });
+    const contact = await hub.upsertContact(contactPayload.properties);
 
-  const dealPayload = map.deal({ lead, route });
-  const deal = await hub.createDeal(dealPayload.properties);
+    const dealPayload = map.deal({ lead, route });
+    const deal = await hub.createDeal(dealPayload.properties);
 
-  const dealId = deal.id || deal.objectId;
-  const contactId = contact.id || contact.objectId;
+    const dealId = deal.id || deal.objectId;
+    const contactId = contact.id || contact.objectId;
 
-  await hub.associateDealToContact(dealId, contactId);
+    await hub.associateDealToContact(dealId, contactId);
 
-  log.info(`Processed lead: contact ${contactId} ↔ deal ${dealId} (${route.city})`);
-  return { contactId, dealId, route: route.city };
+    log.info(`Processed lead: contact ${contactId} ↔ deal ${dealId} (${route.city})`);
+    return { contactId, dealId, route: route.city };
+  } catch (error) {
+    // Check if this is a duplicate contact error (409)
+    if (error.response?.status === 409 || error.message?.includes('409')) {
+      log.info(`Duplicate contact detected for ${lead.email}, skipping: ${error.message}`);
+      return { skipped: true, reason: 'duplicate_contact', error: error.message };
+    }
+    
+    // Re-throw other errors
+    throw error;
+  }
 }
 
 module.exports = { processLead };

@@ -66,6 +66,17 @@ const NotificationService = require('../services/notificationService');
               // Process lead
               const result = await limit.run(() => processLead(lead));
               
+              // Check if lead was skipped due to duplicate
+              if (result.skipped && result.reason === 'duplicate_contact') {
+                counters.leads_skipped++;
+                await logEvent(runId, 'info', 'Lead skipped (duplicate contact)', { 
+                  email: lead.email, 
+                  hash,
+                  reason: result.reason 
+                });
+                return { skipped: true, lead, reason: result.reason };
+              }
+              
               // Mark as processed
               await markProcessed(hash, { 
                 contactId: result.contactId, 
@@ -80,6 +91,28 @@ const NotificationService = require('../services/notificationService');
 
               return result;
             } catch (error) {
+              // Check if this is a duplicate-related error
+              const isDuplicateError = 
+                error.message?.includes('duplicate') ||
+                error.message?.includes('already exists') ||
+                error.message?.includes('409') ||
+                error.message?.includes('Conflict') ||
+                error.response?.status === 409 ||
+                error.isDuplicate === true ||
+                error.name === 'DuplicateContactError';
+              
+              if (isDuplicateError) {
+                // Count as skipped for duplicates, not as failed
+                counters.leads_skipped++;
+                await logEvent(runId, 'info', 'Lead skipped (duplicate error)', { 
+                  email: lead.email, 
+                  hash,
+                  error: error.message 
+                });
+                return { skipped: true, lead, reason: 'duplicate_error' };
+              }
+              
+              // Handle actual failures
               counters.leads_failed++;
               errors.push({ type: 'lead', email: lead.email, error: error.message });
               await logEvent(runId, 'error', 'Lead processing failed', { 

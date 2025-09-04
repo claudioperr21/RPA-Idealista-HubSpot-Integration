@@ -203,8 +203,18 @@ class NotificationService {
   
   // Handle lead processing errors
   static async handleLeadError(email, error, runId = null) {
+    // Check for various duplicate-related error patterns
+    const isDuplicateError = 
+      error.message?.includes('duplicate') ||
+      error.message?.includes('already exists') ||
+      error.message?.includes('409') ||
+      error.message?.includes('Conflict') ||
+      error.response?.status === 409 ||
+      error.isDuplicate === true ||
+      error.name === 'DuplicateContactError';
+    
     // Only send notifications for lead errors if they're not duplicates
-    if (!error.message.includes('duplicate') && !error.message.includes('already exists')) {
+    if (!isDuplicateError) {
       await this.sendWarning(
         'Lead Processing Error',
         `Failed to process lead: ${email}`,
@@ -215,6 +225,9 @@ class NotificationService {
         },
         runId
       );
+    } else {
+      // Log duplicate errors but don't send notifications
+      log.info(`Duplicate lead error (no notification sent): ${email} - ${error.message}`);
     }
   }
   

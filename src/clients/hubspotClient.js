@@ -1,6 +1,16 @@
 const axios = require('axios').default;
 const { RETRY_ATTEMPTS } = require('../config/constants');
 
+// Custom error class for duplicate contacts
+class DuplicateContactError extends Error {
+  constructor(message, existingContactId) {
+    super(message);
+    this.name = 'DuplicateContactError';
+    this.existingContactId = existingContactId;
+    this.isDuplicate = true;
+  }
+}
+
 const hub = axios.create({
   baseURL: 'https://api.hubapi.com',
   headers: { Authorization: `Bearer ${process.env.HUBSPOT_PRIVATE_APP_TOKEN}` },
@@ -77,4 +87,4 @@ async function associateDealToContact(dealId, contactId) {
   });
 }
 
-module.exports = { upsertContact, createDeal, associateDealToContact };
+module.exports = { upsertContact, createDeal, associateDealToContact, DuplicateContactError };
