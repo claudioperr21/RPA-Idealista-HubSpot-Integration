@@ -26,25 +26,21 @@ module.exports = {
       const leadDate = new Date(lead.leadDateISO);
       leadDate.setUTCHours(0, 0, 0, 0);
       props[BCN.FECHA_CONTACTO]= leadDate.toISOString();
-      if (lead.communityPreference) props[BCN.COMMUNITY_PREF] = lead.communityPreference;
 
       // Card visibility hook - force "Barcelona Boutique" for BCN only
       props[BCN.BUILDING_OF_INTEREST] = BOI_VALUE;
 
-      // Optional BCN props (only if present)
-      if (lead.bcn_age_range)                props[BCN.AGE_RANGE] = BCN_MAPPING.mapAgeRange(lead.bcn_age_range); // Mapped
-      if (lead.bcn_desired_checkin)          props[BCN.DESIRED_CHECKIN] = lead.bcn_desired_checkin;
-      if (lead.bcn_desired_checkout)         props[BCN.DESIRED_CHECKOUT] = lead.bcn_desired_checkout;
-      if (lead.bcn_unit_type_preferred)      props[BCN.UNIT_TYPE_PREF] = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred); // Mapped
-      if (lead.bcn_coliving_room_budget)     props[BCN.COLIVING_BUDGET] = BCN_MAPPING.mapColivingBudget(lead.bcn_coliving_room_budget); // Mapped
-      if (lead.bcn_private_apartment_budget) props[BCN.PRIVATE_APT_BUDGET] = BCN_MAPPING.mapPrivateBudget(lead.bcn_private_apartment_budget); // Mapped
-      if (lead.bcn_desired_length_of_stay)   props[BCN.LENGTH_OF_STAY] = BCN_MAPPING.mapLengthOfStay(lead.bcn_desired_length_of_stay); // Mapped
-      if (lead.bcn_additional_message)       props[BCN.ADDITIONAL_MSG_BCN] = lead.bcn_additional_message;
-      if (lead.renewal_status)               props[BCN.RENEWAL_STATUS] = BCN_MAPPING.mapRenewalStatus(lead.renewal_status); // Mapped
-      if (lead.birthday)                     props[BCN.BIRTHDAY] = lead.birthday;
-      if (lead.procedence)                   props[BCN.PROCEDENCE] = lead.procedence;
-      if (lead.actual_status_bcn)            props[BCN.ACTUAL_STATUS_BCN] = BCN_MAPPING.mapActualStatusBcn(lead.actual_status_bcn); // Mapped
-      if (lead.language_of_preference)       props[BCN.LANGUAGE_PREF] = BCN_MAPPING.mapLanguagePreference(lead.language_of_preference); // Mapped
+      // ONLY these two BCN fields as requested:
+      
+      // 1. Community Preference from customerReference
+      if (lead.communityPreference) {
+        props[BCN.COMMUNITY_PREF] = lead.communityPreference;
+      }
+      
+      // 2. Unit Type from customerReference
+      if (lead.bcn_unit_type_preferred) {
+        props[BCN.UNIT_TYPE_PREF] = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);
+      }
     }
 
     return { properties: props };
