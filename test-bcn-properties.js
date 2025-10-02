@@ -9,7 +9,7 @@ process.env.LEAD_ORIGIN_VALUE = 'ILS & Marketplaces';
 process.env.MADRID_PIPELINE_ID = '569310661';
 process.env.MADRID_STAGE_FORM_SUBMITTED = '850626548';
 process.env.BCN_PIPELINE_ID = '425065937';
-process.env.BCN_STAGE_ENQUIRE = '652983765';
+process.env.BCN_STAGE_ENQUIRE = '720711125';
 
 // Now load modules
 const routeLead = require('./src/services/routeLead');

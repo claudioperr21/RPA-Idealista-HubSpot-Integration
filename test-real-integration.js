@@ -12,7 +12,7 @@ process.env.OWNER_GABY_ID = '1852943042';
 process.env.MADRID_PIPELINE_ID = '569310661';
 process.env.MADRID_STAGE_FORM_SUBMITTED = '850626548';
 process.env.BCN_PIPELINE_ID = '425065937';
-process.env.BCN_STAGE_ENQUIRE = '652983765';
+process.env.BCN_STAGE_ENQUIRE = '720711125';
 process.env.LEAD_ORIGIN_PROP = 'rpa_lead_origin_high_level';
 process.env.LEAD_ORIGIN_VALUE = 'ILS & Marketplaces';
 
