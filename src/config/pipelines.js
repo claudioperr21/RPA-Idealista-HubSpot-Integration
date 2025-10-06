@@ -5,6 +5,6 @@ module.exports = {
   },
   BCN: {
     pipelineId: process.env.BCN_PIPELINE_ID,
-    stageId: process.env.BCN_STAGE_ENQUIRE
+    stageId: process.env.BCN_STAGE_FORM_SUBMITTED
   }
 };

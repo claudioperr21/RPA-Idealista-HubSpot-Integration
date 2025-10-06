@@ -10,7 +10,7 @@ module.exports = function routeLead(ilcRaw) {
       city: "BCN",
       ownerId: process.env.OWNER_GABY_ID,                  // Contact & Deal owner
       pipelineId: process.env.BCN_PIPELINE_ID,
-      stageId: process.env.BCN_STAGE_ENQUIRE,
+      stageId: process.env.BCN_STAGE_FORM_SUBMITTED,
       entryPoint: "Idealista-BCN"
     };
   }
