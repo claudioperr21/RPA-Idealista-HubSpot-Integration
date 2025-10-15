@@ -85,7 +85,7 @@ Summary:
    - Entry point: "Idealista"
 4. Deal created with:
    - Deal name, pipeline, stage, owner
-   - carabanchel__unit_type: "Studio Standard"
+   - unit_type__carabanchel_: "Studio Standard" ✅ VERIFIED
    - NO closedate (left blank)
 ```
 

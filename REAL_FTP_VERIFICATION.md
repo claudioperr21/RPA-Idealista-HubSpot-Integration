@@ -49,6 +49,7 @@ The **`propertyId`** field contains the exact reference numbers from your CSV fi
 **Example from real file:**
 - Property ID: `107249633`
 - Matches CSV: ✅ "2 Bedroom (1 Double + 1 Single)"
+- Deal property: `unit_type__carabanchel_` ✅ VERIFIED IN PRODUCTION
 - Lookup worked perfectly! ✅
 
 ## Updates Made
