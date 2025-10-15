@@ -122,10 +122,10 @@ const madDealProps = madDealPayload.properties;
 console.log('Madrid Deal Properties:');
 console.log('  - Deal Name:', madDealProps.dealname);
 console.log('  - Close Date:', madDealProps.closedate || '(blank - CORRECT!)');
-console.log('  - Unit Type:', madDealProps.carabanchel__unit_type);
+console.log('  - Unit Type:', madDealProps.unit_type__carabanchel_);
 
 console.assert(!madDealProps.closedate, "Close date should NOT be auto-set");
-console.assert(madDealProps.carabanchel__unit_type === "Studio Standard", "Unit type should be Studio Standard on deal");
+console.assert(madDealProps.unit_type__carabanchel_ === "Studio Standard", "Unit type should be Studio Standard on deal");
 console.log('✅ Madrid deal mapping passed!\n');
 
 // Test 7: Fallback Logic (lead without propertyReference)
@@ -161,10 +161,10 @@ console.log('Real FTP Lead:');
 console.log('  - Email:', realLead.email);
 console.log('  - Property ID:', realLead.propertyId);
 console.log('  - Property Operation:', realLead.propertyOperation);
-console.log('  - Unit Type (from lookup):', realDealProps.carabanchel__unit_type || '(not found)');
+console.log('  - Unit Type (from lookup):', realDealProps.unit_type__carabanchel_ || '(not found)');
 
 console.assert(realLead.propertyId === 107249633, "Should have property ID 107249633");
-console.assert(realDealProps.carabanchel__unit_type === "2 Bedroom (1 Double + 1 Single)", "Should map to correct unit type");
+console.assert(realDealProps.unit_type__carabanchel_ === "2 Bedroom (1 Double + 1 Single)", "Should map to correct unit type");
 console.log('✅ Real FTP file test passed!\n');
 
 // Summary
@@ -182,9 +182,9 @@ console.log('  ✓ Property ID lookup works with real FTP files');
 console.log('  ✓ Unit type values are properly mapped (Private Apartment → FS, Coliving Room → CR)');
 console.log('  ✓ REAL FTP FILE tested and working!');
 console.log('\n⚠️  ACTION REQUIRED:');
-console.log('  1. Verify Madrid property name: carabanchel__unit_type in HubSpot');
+console.log('  1. ✅ Madrid property name verified: unit_type__carabanchel_');
 console.log('  2. Add more properties to lookup tables as needed');
-console.log('  3. Test with actual HubSpot integration');
+console.log('  3. Monitor HubSpot deals to ensure proper integration');
 console.log('\n✅ CONFIRMED: Real Idealista FTP files provide propertyId (tested with actual file)');
 console.log('\n');
 
