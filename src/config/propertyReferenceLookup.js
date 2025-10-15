@@ -30,6 +30,7 @@ const BCN_PROPERTY_MAP = {
 };
 
 // Madrid properties: propertyReference → { unitType }
+// Values MUST match HubSpot dropdown options exactly
 const MADRID_PROPERTY_MAP = {
   "107249364": {
     unitType: "Studio Standard"
@@ -38,21 +39,22 @@ const MADRID_PROPERTY_MAP = {
     unitType: "Studio Comfort"
   },
   "107249284": {
-    unitType: "Studio Standard with a Terrace"
+    unitType: "Studio Standard with Terrace"
   },
   "107249471": {
-    unitType: "Rooftop Studio"
+    unitType: "Studio Rooftop"
   },
   "107249633": {
-    // This reference appears twice in CSV with different unit types
-    // We'll use the first one, but this should be clarified
-    unitType: "2 Bedroom (1 Double + 1 Single)"
+    // Mapped to HubSpot dropdown value
+    unitType: "2-bed Apartment"
   },
   "107249697": {
-    unitType: "2 Bedroom with Terrace"
+    // Mapped to HubSpot dropdown value
+    unitType: "2-bed with Terrace"
   },
   "107249663": {
-    unitType: "2 Bedroom Rooftop"
+    // Mapped to HubSpot dropdown value
+    unitType: "2-bed Rooftop"
   }
 };
 
