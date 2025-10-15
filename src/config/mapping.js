@@ -79,8 +79,8 @@ module.exports = {
     // Madrid-specific deal properties
     if (route.city === "MAD") {
       if (propertyDetails && propertyDetails.unitType) {
-        // Map to Madrid Unit Type property (replace with actual property name from HubSpot)
-        dealProps['carabanchel__unit_type'] = propertyDetails.unitType;
+        // Map to Madrid Unit Type property - verified in HubSpot
+        dealProps['unit_type__carabanchel_'] = propertyDetails.unitType;
       }
     }
 
