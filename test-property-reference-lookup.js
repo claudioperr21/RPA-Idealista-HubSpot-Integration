@@ -164,7 +164,7 @@ console.log('  - Property Operation:', realLead.propertyOperation);
 console.log('  - Unit Type (from lookup):', realDealProps.unit_type__carabanchel_ || '(not found)');
 
 console.assert(realLead.propertyId === 107249633, "Should have property ID 107249633");
-console.assert(realDealProps.unit_type__carabanchel_ === "2 Bedroom (1 Double + 1 Single)", "Should map to correct unit type");
+console.assert(realDealProps.unit_type__carabanchel_ === "2-bed Apartment", "Should map to correct HubSpot unit type");
 console.log('✅ Real FTP file test passed!\n');
 
 // Summary
