@@ -2,7 +2,7 @@ const fs = require('fs');
 const { toISO } = require('../utils/date');
 const { resolveCommunityFromRef, resolveUnitTypeFromRef } = require('../config/bcnCommunityMap');
 
-function normalizeLead(rawLead, ilc, communityPref, unitTypePref) {
+function normalizeLead(rawLead, ilc, propertyData) {
   const fullName = (rawLead.leadContactName || '').trim();
   const [firstName, ...rest] = fullName.split(/\s+/);
   const lastName = rest.join(' ') || '—';
@@ -19,12 +19,18 @@ function normalizeLead(rawLead, ilc, communityPref, unitTypePref) {
     leadDateISO: toISO(rawLead.leadDate),
     message: rawLead.leadMessage || '',
     source: 'Idealista',
+    leadType: rawLead.leadType || 'normal',
     
-    // Extract community preference from customerReference
-    communityPreference: communityPref || null,
+    // Property identification fields from Idealista FTP
+    // Real FTP data provides propertyId (confirmed from actual file)
+    propertyId: propertyData.propertyId || null,
+    propertyReference: propertyData.propertyReference || null, // Will be same as propertyId
+    propertyCode: propertyData.propertyCode || null,
+    propertyOperation: propertyData.propertyOperation || null,
     
-    // Extract unit type from customerReference  
-    bcn_unit_type_preferred: unitTypePref || null
+    // Backward compatibility: Extract from customerReference as fallback
+    communityPreference: propertyData.communityPref || null,
+    bcn_unit_type_preferred: propertyData.unitTypePref || null
   };
 }
 
@@ -34,15 +40,29 @@ function parseFile(filepath) {
   const ilc = json.customerCode;
   const customerRef = json.customerReference || "";
   
-  // Extract community preference from customerReference
-  const communityPref = resolveCommunityFromRef(customerRef);
-  
-  // Extract unit type from customerReference
-  const unitTypePref = resolveUnitTypeFromRef(customerRef);
+  // Fallback: Extract community preference from customerReference (for backward compatibility)
+  const fallbackCommunityPref = resolveCommunityFromRef(customerRef);
+  const fallbackUnitTypePref = resolveUnitTypeFromRef(customerRef);
   
   const leads = (json.customerProperties || [])
-    .flatMap(p => p.propertyLeads || [])
-    .map(l => normalizeLead(l, ilc, communityPref, unitTypePref));
+    .flatMap(property => {
+      // Capture property-level fields from Idealista
+      // Real FTP data uses propertyId (not propertyReference)
+      const propertyData = {
+        propertyId: property.propertyId || null,
+        propertyReference: property.propertyReference || property.propertyId || null, // Use propertyId as reference
+        propertyCode: property.propertyCode || null,
+        propertyOperation: property.propertyOperation || null,
+        // Fallback to customerReference parsing if property fields not available
+        communityPref: fallbackCommunityPref,
+        unitTypePref: fallbackUnitTypePref
+      };
+      
+      return (property.propertyLeads || []).map(lead => 
+        normalizeLead(lead, ilc, propertyData)
+      );
+    });
+  
   return leads;
 }
 
