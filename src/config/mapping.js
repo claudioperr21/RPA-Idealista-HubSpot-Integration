@@ -20,6 +20,11 @@ module.exports = {
       entry_point: route.entryPoint
     };
 
+    // Store Idealista message on Contact (for all cities)
+    if (lead.message && lead.message.trim()) {
+      props[BCN.ADDITIONAL_MSG_BCN] = lead.message;
+    }
+
     if (route.city === "BCN") {
       props[BCN.LEAD_SOURCE]   = "Marketplace";
       props[BCN.MARKETPLACE_L2]= "Idealista";
