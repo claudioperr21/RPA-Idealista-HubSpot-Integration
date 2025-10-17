@@ -16,11 +16,39 @@ async function processLead(lead) {
     const contactPayload = map.contact({ lead, route });
     const contact = await hub.upsertContact(contactPayload.properties);
 
+    const contactId = contact.id || contact.objectId;
+
+    // Check if contact has active deals before creating a new one
+    const dealCheck = await hub.checkContactHasActiveDeals(contactId, route.pipelineId);
+    
+    if (dealCheck.hasActiveDeals) {
+      // Contact has active deals, skip creating new deal
+      log.info(
+        `Skipping deal creation for ${lead.email}: contact has ${dealCheck.activeDeals.length} active deal(s). ` +
+        `Active deal IDs: ${dealCheck.activeDeals.map(d => d.id).join(', ')}`
+      );
+      return { 
+        skipped: true, 
+        reason: 'has_active_deals',
+        contactId,
+        activeDeals: dealCheck.activeDeals,
+        inactiveDeals: dealCheck.inactiveDeals
+      };
+    }
+
+    // Log if there are inactive deals (for visibility)
+    if (dealCheck.hasInactiveDeals) {
+      log.info(
+        `Contact ${contactId} has ${dealCheck.inactiveDeals.length} inactive deal(s). ` +
+        `Creating new deal. Inactive deal IDs: ${dealCheck.inactiveDeals.map(d => d.id).join(', ')}`
+      );
+    }
+
+    // Proceed with deal creation
     const dealPayload = map.deal({ lead, route });
     const deal = await hub.createDeal(dealPayload.properties);
 
     const dealId = deal.id || deal.objectId;
-    const contactId = contact.id || contact.objectId;
 
     await hub.associateDealToContact(dealId, contactId);
 

@@ -87,4 +87,126 @@ async function associateDealToContact(dealId, contactId) {
   });
 }
 
-module.exports = { upsertContact, createDeal, associateDealToContact, DuplicateContactError };
+/**
+ * Get all deals associated with a contact
+ * @param {string} contactId - HubSpot contact ID
+ * @returns {Promise<Array>} Array of deal objects with their properties
+ */
+async function getExistingDealsForContact(contactId) {
+  return retryable(async () => {
+    try {
+      // Get deal associations for the contact
+      const { data } = await hub.get(`/crm/v3/objects/contacts/${contactId}/associations/deals`);
+      
+      if (!data.results || data.results.length === 0) {
+        return [];
+      }
+
+      // Fetch deal details including stage and pipeline
+      const dealIds = data.results.map(r => r.id);
+      const dealPromises = dealIds.map(dealId =>
+        hub.get(`/crm/v3/objects/deals/${dealId}`, {
+          params: { properties: 'dealname,dealstage,pipeline' }
+        })
+      );
+
+      const dealResponses = await Promise.all(dealPromises);
+      return dealResponses.map(response => response.data);
+    } catch (error) {
+      // If contact has no deals or doesn't exist, return empty array
+      if (error.response?.status === 404) {
+        return [];
+      }
+      throw error;
+    }
+  });
+}
+
+/**
+ * Check if a deal stage is in the inactive list for a given pipeline
+ * @param {string} stageId - Deal stage ID
+ * @param {string} pipelineId - Pipeline ID
+ * @returns {boolean} True if the stage is inactive
+ */
+function isInactiveDealStage(stageId, pipelineId) {
+  const pipelines = require('../config/pipelines');
+  
+  // Find the pipeline configuration
+  let pipelineConfig = null;
+  if (pipelines.MADRID.pipelineId === pipelineId) {
+    pipelineConfig = pipelines.MADRID;
+  } else if (pipelines.BCN.pipelineId === pipelineId) {
+    pipelineConfig = pipelines.BCN;
+  }
+
+  if (!pipelineConfig) {
+    // Unknown pipeline, treat as active to be safe
+    return false;
+  }
+
+  const inactiveStageIds = pipelineConfig.inactiveStageIds || [];
+  return inactiveStageIds.includes(stageId);
+}
+
+/**
+ * Check if contact has any active deals (deals not in inactive stages)
+ * @param {string} contactId - HubSpot contact ID
+ * @param {string} pipelineId - Pipeline ID to check against
+ * @returns {Promise<Object>} Object with hasActiveDeals boolean and deal details
+ */
+async function checkContactHasActiveDeals(contactId, pipelineId) {
+  const deals = await getExistingDealsForContact(contactId);
+  
+  if (deals.length === 0) {
+    return {
+      hasActiveDeals: false,
+      hasInactiveDeals: false,
+      dealCount: 0,
+      deals: []
+    };
+  }
+
+  const activeDeals = [];
+  const inactiveDeals = [];
+
+  for (const deal of deals) {
+    const dealStageId = deal.properties?.dealstage;
+    const dealPipelineId = deal.properties?.pipeline;
+    const isInactive = isInactiveDealStage(dealStageId, dealPipelineId);
+
+    if (isInactive) {
+      inactiveDeals.push({
+        id: deal.id,
+        name: deal.properties?.dealname,
+        stageId: dealStageId,
+        pipelineId: dealPipelineId
+      });
+    } else {
+      activeDeals.push({
+        id: deal.id,
+        name: deal.properties?.dealname,
+        stageId: dealStageId,
+        pipelineId: dealPipelineId
+      });
+    }
+  }
+
+  return {
+    hasActiveDeals: activeDeals.length > 0,
+    hasInactiveDeals: inactiveDeals.length > 0,
+    dealCount: deals.length,
+    activeDeals,
+    inactiveDeals,
+    deals
+  };
+}
+
+module.exports = { 
+  upsertContact, 
+  createDeal, 
+  associateDealToContact, 
+  getExistingDealsForContact,
+  isInactiveDealStage,
+  checkContactHasActiveDeals,
+  DuplicateContactError 
+};
