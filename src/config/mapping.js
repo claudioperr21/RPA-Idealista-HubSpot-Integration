@@ -29,10 +29,10 @@ module.exports = {
       props[BCN.LEAD_SOURCE]   = "Marketplace";
       props[BCN.MARKETPLACE_L2]= "Idealista";
       
-      // REMOVED: Auto-setting of FECHA_CONTACTO - leave blank per user request
-      // const leadDate = new Date(lead.leadDateISO);
-      // leadDate.setUTCHours(0, 0, 0, 0);
-      // props[BCN.FECHA_CONTACTO]= leadDate.toISOString();
+      // Set FECHA_CONTACTO to exact integration date
+      const integrationDate = new Date();
+      integrationDate.setUTCHours(0, 0, 0, 0);
+      props[BCN.FECHA_CONTACTO] = integrationDate.toISOString();
 
       // Card visibility hook - force "Barcelona Boutique" for BCN only
       props[BCN.BUILDING_OF_INTEREST] = BOI_VALUE;
@@ -62,23 +62,39 @@ module.exports = {
 
     // Barcelona-specific deal properties
     if (route.city === "BCN") {
+      console.log(`[BCN DEBUG] Processing deal for ${lead.email}`);
+      console.log(`[BCN DEBUG] PropertyId: ${lead.propertyId}, PropertyReference: ${lead.propertyReference}`);
+      console.log(`[BCN DEBUG] PropertyDetails found:`, propertyDetails);
+      
       if (propertyDetails) {
         // Use lookup table data if available
         if (propertyDetails.community) {
           dealProps[BCN.COMMUNITY_PREF] = propertyDetails.community;
+          console.log(`[BCN DEBUG] Set Community Preference: ${propertyDetails.community}`);
         }
         if (propertyDetails.unitType) {
-          dealProps[BCN.UNIT_TYPE_PREF] = BCN_MAPPING.mapUnitType(propertyDetails.unitType);
+          const mappedUnitType = BCN_MAPPING.mapUnitType(propertyDetails.unitType);
+          dealProps[BCN.UNIT_TYPE_PREF] = mappedUnitType;
+          console.log(`[BCN DEBUG] Set Unit Type: ${propertyDetails.unitType} -> ${mappedUnitType}`);
         }
       } else {
+        console.log(`[BCN DEBUG] No property details found, trying fallback values`);
         // Fallback to parsed data from customerReference
         if (lead.communityPreference) {
           dealProps[BCN.COMMUNITY_PREF] = lead.communityPreference;
+          console.log(`[BCN DEBUG] Set Community Preference (fallback): ${lead.communityPreference}`);
         }
         if (lead.bcn_unit_type_preferred) {
-          dealProps[BCN.UNIT_TYPE_PREF] = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);
+          const mappedUnitType = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);
+          dealProps[BCN.UNIT_TYPE_PREF] = mappedUnitType;
+          console.log(`[BCN DEBUG] Set Unit Type (fallback): ${lead.bcn_unit_type_preferred} -> ${mappedUnitType}`);
         }
       }
+      
+      console.log(`[BCN DEBUG] Final deal properties for BCN fields:`, {
+        communityPref: dealProps[BCN.COMMUNITY_PREF],
+        unitTypePref: dealProps[BCN.UNIT_TYPE_PREF]
+      });
     }
 
     // Madrid-specific deal properties
