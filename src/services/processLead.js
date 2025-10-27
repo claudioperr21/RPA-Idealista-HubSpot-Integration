@@ -45,12 +45,17 @@ async function processLead(lead) {
     }
 
     // Proceed with deal creation
+    log.info(`Creating deal for ${lead.email} in ${route.city} pipeline (${route.pipelineId})`);
     const dealPayload = map.deal({ lead, route });
+    log.info(`Deal payload created for ${lead.email}:`, JSON.stringify(dealPayload.properties, null, 2));
+    
     const deal = await hub.createDeal(dealPayload.properties);
+    log.info(`Deal created successfully for ${lead.email}: ${deal.id || deal.objectId}`);
 
     const dealId = deal.id || deal.objectId;
 
     await hub.associateDealToContact(dealId, contactId);
+    log.info(`Deal ${dealId} associated with contact ${contactId}`);
 
     log.info(`Processed lead: contact ${contactId} ↔ deal ${dealId} (${route.city})`);
     return { contactId, dealId, route: route.city };
@@ -60,6 +65,15 @@ async function processLead(lead) {
       log.info(`Duplicate contact detected for ${lead.email}, skipping: ${error.message}`);
       return { skipped: true, reason: 'duplicate_contact', error: error.message };
     }
+    
+    // Log detailed error information for debugging
+    log.error(`Error processing lead ${lead.email}:`, {
+      message: error.message,
+      stack: error.stack,
+      response: error.response?.data,
+      status: error.response?.status,
+      route: route ? { city: route.city, pipelineId: route.pipelineId, stageId: route.stageId } : null
+    });
     
     // Re-throw other errors
     throw error;
