@@ -5,6 +5,7 @@ const BCN = require("./bcnContactProps");
 const BCN_MAPPING = require("./bcnValueMapping");
 const BOI_VALUE = process.env.BUILDING_OF_INTEREST_BCN_VALUE || "Barcelona Boutique";
 const { getPropertyDetails } = require("./propertyReferenceLookup");
+const log = require("../utils/logger");
 
 module.exports = {
   contact: ({ lead, route }) => {
@@ -62,36 +63,36 @@ module.exports = {
 
     // Barcelona-specific deal properties
     if (route.city === "BCN") {
-      console.log(`[BCN DEBUG] Processing deal for ${lead.email}`);
-      console.log(`[BCN DEBUG] PropertyId: ${lead.propertyId}, PropertyReference: ${lead.propertyReference}`);
-      console.log(`[BCN DEBUG] PropertyDetails found:`, propertyDetails);
+      log.info(`[BCN DEBUG] Processing deal for ${lead.email}`);
+      log.info(`[BCN DEBUG] PropertyId: ${lead.propertyId}, PropertyReference: ${lead.propertyReference}`);
+      log.info(`[BCN DEBUG] PropertyDetails found:`, propertyDetails);
       
       if (propertyDetails) {
         // Use lookup table data if available
         if (propertyDetails.community) {
           dealProps[BCN.COMMUNITY_PREF] = propertyDetails.community;
-          console.log(`[BCN DEBUG] Set Community Preference: ${propertyDetails.community}`);
+          log.info(`[BCN DEBUG] Set Community Preference: ${propertyDetails.community}`);
         }
         if (propertyDetails.unitType) {
           const mappedUnitType = BCN_MAPPING.mapUnitType(propertyDetails.unitType);
           dealProps[BCN.UNIT_TYPE_PREF] = mappedUnitType;
-          console.log(`[BCN DEBUG] Set Unit Type: ${propertyDetails.unitType} -> ${mappedUnitType}`);
+          log.info(`[BCN DEBUG] Set Unit Type: ${propertyDetails.unitType} -> ${mappedUnitType}`);
         }
       } else {
-        console.log(`[BCN DEBUG] No property details found, trying fallback values`);
+        log.info(`[BCN DEBUG] No property details found, trying fallback values`);
         // Fallback to parsed data from customerReference
         if (lead.communityPreference) {
           dealProps[BCN.COMMUNITY_PREF] = lead.communityPreference;
-          console.log(`[BCN DEBUG] Set Community Preference (fallback): ${lead.communityPreference}`);
+          log.info(`[BCN DEBUG] Set Community Preference (fallback): ${lead.communityPreference}`);
         }
         if (lead.bcn_unit_type_preferred) {
           const mappedUnitType = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);
           dealProps[BCN.UNIT_TYPE_PREF] = mappedUnitType;
-          console.log(`[BCN DEBUG] Set Unit Type (fallback): ${lead.bcn_unit_type_preferred} -> ${mappedUnitType}`);
+          log.info(`[BCN DEBUG] Set Unit Type (fallback): ${lead.bcn_unit_type_preferred} -> ${mappedUnitType}`);
         }
       }
       
-      console.log(`[BCN DEBUG] Final deal properties for BCN fields:`, {
+      log.info(`[BCN DEBUG] Final deal properties for BCN fields:`, {
         communityPref: dealProps[BCN.COMMUNITY_PREF],
         unitTypePref: dealProps[BCN.UNIT_TYPE_PREF]
       });
