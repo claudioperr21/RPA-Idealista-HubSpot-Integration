@@ -17,7 +17,7 @@ console.log(`  MADRID_STAGE_FORM_SUBMITTED: "${process.env.MADRID_STAGE_FORM_SUB
 
 console.log('\nBarcelona Pipeline/Stage:');
 console.log(`  BCN_PIPELINE_ID: "${process.env.BCN_PIPELINE_ID}"`);
-console.log(`  BCN_STAGE_ENQUIRE: "${process.env.BCN_STAGE_ENQUIRE}"`);
+console.log(`  BCN_STAGE_FORM_SUBMITTED: "${process.env.BCN_STAGE_FORM_SUBMITTED}"`);
 
 console.log('\n🔍 Testing routing logic...');
 
@@ -40,7 +40,7 @@ if (normalizedTestIlc === BCN_ILC) {
   console.log('✅ Should route to Barcelona');
   console.log(`  Owner: ${process.env.OWNER_GABY_ID}`);
   console.log(`  Pipeline: ${process.env.BCN_PIPELINE_ID}`);
-  console.log(`  Stage: ${process.env.BCN_STAGE_ENQUIRE}`);
+  console.log(`  Stage: ${process.env.BCN_STAGE_FORM_SUBMITTED}`);
 } else if (normalizedTestIlc === MAD_ILC) {
   console.log('❌ Routing to Madrid instead of Barcelona!');
   console.log(`  Owner: ${process.env.OWNER_JAIME_ID}`);

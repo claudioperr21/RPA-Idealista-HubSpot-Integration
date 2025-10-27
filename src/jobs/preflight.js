@@ -6,7 +6,7 @@ const { getSupabase } = require('../clients/supabaseClient');
   const must = [
     "OWNER_JAIME_ID", "OWNER_GABY_ID",
     "MADRID_PIPELINE_ID", "MADRID_STAGE_FORM_SUBMITTED",
-    "BCN_PIPELINE_ID", "BCN_STAGE_ENQUIRE",
+    "BCN_PIPELINE_ID", "BCN_STAGE_FORM_SUBMITTED",
     "ILC_MADRID", "ILC_BARCELONA"
   ];
 
