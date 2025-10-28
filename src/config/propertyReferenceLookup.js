@@ -26,6 +26,10 @@ const BCN_PROPERTY_MAP = {
   "109231706": {
     community: "Monumental",
     unitType: "Coliving Room"
+  },
+  "108891129": {
+    community: "Parlament",
+    unitType: "Private Apartment"
   }
 };
 
