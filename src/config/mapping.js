@@ -57,6 +57,17 @@ module.exports = {
       // entry_point and deal_badge properties don't exist in HubSpot
     };
 
+    // Debug logging for stage assignment
+    if (route.city === "BCN") {
+      log.info(`[STAGE DEBUG] BCN deal stage assignment:`, {
+        email: lead.email,
+        routeStageId: route.stageId,
+        dealstage: dealProps.dealstage,
+        envVar: process.env.BCN_STAGE_FORM_SUBMITTED,
+        expectedStage: "652983765"
+      });
+    }
+
     // Get property details from property ID lookup
     // Real FTP data provides propertyId (not propertyReference)
     const propertyDetails = getPropertyDetails(lead.propertyId || lead.propertyReference, route.city);
