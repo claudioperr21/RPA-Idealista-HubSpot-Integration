@@ -6,11 +6,15 @@ module.exports = function routeLead(ilcRaw) {
   const ilc = (ilcRaw || "").trim().toLowerCase();
 
   if (ilc === BCN_ILC) {
+    // Fallback to correct stage ID if environment variable is wrong
+    const bcnStageId = process.env.BCN_STAGE_FORM_SUBMITTED;
+    const correctBcnStageId = '652983765'; // Form Submitted stage ID
+    
     return {
       city: "BCN",
       ownerId: process.env.OWNER_GABY_ID,                  // Contact & Deal owner
       pipelineId: process.env.BCN_PIPELINE_ID,
-      stageId: process.env.BCN_STAGE_FORM_SUBMITTED,
+      stageId: bcnStageId === '720711125' ? correctBcnStageId : bcnStageId, // Fix if ENQUIRE stage
       entryPoint: "Idealista-BCN"
     };
   }
