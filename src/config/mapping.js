@@ -104,6 +104,10 @@ module.exports = {
       log.info(`[BCN DEBUG] PropertyId: ${lead.propertyId}, PropertyReference: ${lead.propertyReference}`);
       log.info(`[BCN DEBUG] PropertyDetails found:`, propertyDetails);
       
+      // Set deal city to Barcelona
+      dealProps.city = "Barcelona";
+      log.info(`[BCN DEBUG] Set deal city to Barcelona`);
+      
       // Note: Community Preference and Unit Type are set on CONTACT level, not deal level
       log.info(`[BCN DEBUG] BCN deal created - Community/Unit Type properties are set on contact`);
     }
