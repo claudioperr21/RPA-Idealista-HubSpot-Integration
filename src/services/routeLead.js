@@ -6,8 +6,8 @@ module.exports = function routeLead(ilcRaw) {
   const ilc = (ilcRaw || "").trim().toLowerCase();
 
   if (ilc === BCN_ILC) {
-    // Fallback to correct stage ID if environment variable is wrong
-    const bcnStageId = process.env.BCN_STAGE_FORM_SUBMITTED;
+    // Handle both correct and typo variable names
+    const bcnStageId = process.env.BCN_STAGE_FORM_SUBMITTED || process.env.BCN_STAGE__FORM_SUBMITTED;
     const correctBcnStageId = '652983765'; // Form Submitted stage ID
     
     return {
