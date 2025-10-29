@@ -38,7 +38,33 @@ module.exports = {
       // Card visibility hook - force "Barcelona Boutique" for BCN only
       props[BCN.BUILDING_OF_INTEREST] = BOI_VALUE;
 
-      // REMOVED: Community Preference and Unit Type moved to deal level
+      // Set Community Preference and Unit Type on CONTACT level
+      const propertyDetails = getPropertyDetails(lead.propertyId || lead.propertyReference, route.city);
+      
+      if (propertyDetails) {
+        // Use lookup table data if available
+        if (propertyDetails.community) {
+          props[BCN.COMMUNITY_PREF] = propertyDetails.community;
+          log.info(`[BCN CONTACT DEBUG] Set Community Preference: ${propertyDetails.community}`);
+        }
+        if (propertyDetails.unitType) {
+          const mappedUnitType = BCN_MAPPING.mapUnitType(propertyDetails.unitType);
+          props[BCN.UNIT_TYPE_PREF] = mappedUnitType;
+          log.info(`[BCN CONTACT DEBUG] Set Unit Type: ${propertyDetails.unitType} -> ${mappedUnitType}`);
+        }
+      } else {
+        log.info(`[BCN CONTACT DEBUG] No property details found, trying fallback values`);
+        // Fallback to parsed data from customerReference
+        if (lead.communityPreference) {
+          props[BCN.COMMUNITY_PREF] = lead.communityPreference;
+          log.info(`[BCN CONTACT DEBUG] Set Community Preference (fallback): ${lead.communityPreference}`);
+        }
+        if (lead.bcn_unit_type_preferred) {
+          const mappedUnitType = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);
+          props[BCN.UNIT_TYPE_PREF] = mappedUnitType;
+          log.info(`[BCN CONTACT DEBUG] Set Unit Type (fallback): ${lead.bcn_unit_type_preferred} -> ${mappedUnitType}`);
+        }
+      }
     }
 
     return { properties: props };
@@ -78,35 +104,8 @@ module.exports = {
       log.info(`[BCN DEBUG] PropertyId: ${lead.propertyId}, PropertyReference: ${lead.propertyReference}`);
       log.info(`[BCN DEBUG] PropertyDetails found:`, propertyDetails);
       
-      if (propertyDetails) {
-        // Use lookup table data if available
-        if (propertyDetails.community) {
-          dealProps[BCN.COMMUNITY_PREF] = propertyDetails.community;
-          log.info(`[BCN DEBUG] Set Community Preference: ${propertyDetails.community}`);
-        }
-        if (propertyDetails.unitType) {
-          const mappedUnitType = BCN_MAPPING.mapUnitType(propertyDetails.unitType);
-          dealProps[BCN.UNIT_TYPE_PREF] = mappedUnitType;
-          log.info(`[BCN DEBUG] Set Unit Type: ${propertyDetails.unitType} -> ${mappedUnitType}`);
-        }
-      } else {
-        log.info(`[BCN DEBUG] No property details found, trying fallback values`);
-        // Fallback to parsed data from customerReference
-        if (lead.communityPreference) {
-          dealProps[BCN.COMMUNITY_PREF] = lead.communityPreference;
-          log.info(`[BCN DEBUG] Set Community Preference (fallback): ${lead.communityPreference}`);
-        }
-        if (lead.bcn_unit_type_preferred) {
-          const mappedUnitType = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);
-          dealProps[BCN.UNIT_TYPE_PREF] = mappedUnitType;
-          log.info(`[BCN DEBUG] Set Unit Type (fallback): ${lead.bcn_unit_type_preferred} -> ${mappedUnitType}`);
-        }
-      }
-      
-      log.info(`[BCN DEBUG] Final deal properties for BCN fields:`, {
-        communityPref: dealProps[BCN.COMMUNITY_PREF],
-        unitTypePref: dealProps[BCN.UNIT_TYPE_PREF]
-      });
+      // Note: Community Preference and Unit Type are set on CONTACT level, not deal level
+      log.info(`[BCN DEBUG] BCN deal created - Community/Unit Type properties are set on contact`);
     }
 
     // Madrid-specific deal properties
