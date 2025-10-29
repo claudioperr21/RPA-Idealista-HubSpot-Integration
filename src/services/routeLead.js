@@ -8,7 +8,7 @@ module.exports = function routeLead(ilcRaw) {
   if (ilc === BCN_ILC) {
     // Force BCN deals to always go to Form Submitted stage
     // This ensures consistency regardless of environment variable issues
-    const formSubmittedStageId = '652983765'; // Form Submitted stage ID
+    const formSubmittedStageId = '720711125'; // Form Submitted stage ID (corrected)
     
     return {
       city: "BCN",
