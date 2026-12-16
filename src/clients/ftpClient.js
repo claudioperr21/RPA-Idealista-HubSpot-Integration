@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const log = require('../utils/logger');
 
-async function pullNewFiles(localInbox) {
+async function pullNewFiles(localInbox, selectFiles = names => names) {
   const client = new ftp.Client();
   client.ftp.verbose = false;
   try {
@@ -15,13 +15,17 @@ async function pullNewFiles(localInbox) {
     });
     await client.cd(process.env.FTP_REMOTE_DIR || '/leads');
     const list = await client.list();
-    const targets = list.filter(f => f.isFile && /\.(json|txt|csv)$/i.test(f.name));
+    const names = list
+      .filter(f => f.isFile && /\.(json|txt|csv)$/i.test(f.name))
+      .map(f => f.name);
+    const targets = await selectFiles(names);
+    log.info(`FTP has ${names.length} lead files; downloading ${targets.length} new`);
     const downloaded = [];
-    for (const f of targets) {
-      const dest = path.join(localInbox, f.name);
-      await client.downloadTo(dest, f.name);
+    for (const name of targets) {
+      const dest = path.join(localInbox, name);
+      await client.downloadTo(dest, name);
       downloaded.push(dest);
-      log.info(`Downloaded ${f.name}`);
+      log.info(`Downloaded ${name}`);
     }
     return downloaded;
   } finally {

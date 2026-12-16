@@ -10,7 +10,7 @@ const { createLimit } = require('../utils/concurrency');
 const { CONCURRENCY } = require('../config/constants');
 const { startRun, finishRun, logEvent } = require('../repo/runsRepo');
 const { startBatch, finishBatch, logDealAttempt } = require('../repo/hubspotAuditRepo');
-const { recordFileReceived, markFileProcessed, markFileDeadletter } = require('../repo/filesRepo');
+const { recordFileReceived, markFileProcessed, markFileDeadletter, selectFilesToDownload } = require('../repo/filesRepo');
 const { claimLead, markProcessed } = require('../repo/leadsRepo');
 const NotificationService = require('../services/notificationService');
 
@@ -57,7 +57,7 @@ function batchStatus(systemError, audit, errors) {
     const dead = path.resolve('data/deadletter');
     [inbox, processed, dead].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
-    const files = await pullNewFiles(inbox);
+    const files = await pullNewFiles(inbox, selectFilesToDownload);
     audit.filesSeen = files.length;
     if (!files.length) {
       log.info('No new files found on FTP.');

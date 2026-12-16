@@ -29,11 +29,21 @@ async function retryable(fn, retries = RETRY_ATTEMPTS) {
   }
 }
 
-async function searchContactByEmail(email) {
-  const { data } = await hub.get('/crm/v3/objects/contacts', {
-    params: { q: email, limit: 1, properties: 'email' }
+const EXISTING_CONTACT_PROPS = 'email,bcn__fecha_de_contacto__manual_';
+
+// The contacts list endpoint ignores `q`, so a 409 must be resolved by ID or by email as idProperty.
+async function findExistingContact(email, conflict) {
+  const existingId = conflict.response?.data?.message?.match(/Existing ID: (\d+)/)?.[1];
+  if (existingId) {
+    const { data } = await hub.get(`/crm/v3/objects/contacts/${existingId}`, {
+      params: { properties: EXISTING_CONTACT_PROPS }
+    });
+    return data;
+  }
+  const { data } = await hub.get(`/crm/v3/objects/contacts/${encodeURIComponent(email)}`, {
+    params: { idProperty: 'email', properties: EXISTING_CONTACT_PROPS }
   });
-  return data.results?.[0];
+  return data;
 }
 
 async function upsertContact(properties) {
@@ -43,28 +53,22 @@ async function upsertContact(properties) {
       return data;
     } catch (err) {
       if (err.response?.status === 409) {
-        const email = properties.email;
-        // fetch existing with the BCN date property
-        const { data } = await hub.get('/crm/v3/objects/contacts', {
-          params: {
-            limit: 1,
-            q: email,
-            properties: 'email,bcn__fecha_de_contacto__manual_'
-          }
-        });
-        const existing = data.results?.[0];
+        const existing = await findExistingContact(properties.email, err);
         const id = existing?.id;
         if (!id) throw err;
 
+        const patch = { ...properties };
+        delete patch.email;
+
         // If existing has a date, only update if the new date is earlier
-        const existingDate = existing?.properties?.['bcn__fecha_de_contacto__manual_'];
-        const newDate = properties['bcn__fecha_de_contacto__manual_'];
+        const existingDate = existing.properties?.['bcn__fecha_de_contacto__manual_'];
+        const newDate = patch['bcn__fecha_de_contacto__manual_'];
         if (existingDate && newDate && existingDate <= newDate) {
           // keep earliest -> drop our newer/equal date from the patch
-          delete properties['bcn__fecha_de_contacto__manual_'];
+          delete patch['bcn__fecha_de_contacto__manual_'];
         }
 
-        await hub.patch(`/crm/v3/objects/contacts/${id}`, { properties });
+        await hub.patch(`/crm/v3/objects/contacts/${id}`, { properties: patch });
         return { id, updated: true };
       }
       throw err;
