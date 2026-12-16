@@ -202,9 +202,8 @@ class NotificationService {
   }
   
   // Handle lead processing errors
-  static async handleLeadError(email, error, runId = null) {
-    // Check for various duplicate-related error patterns
-    const isDuplicateError = 
+  static async handleLeadError(email, error, runId = null, context = {}) {
+    const isDuplicateError =
       error.message?.includes('duplicate') ||
       error.message?.includes('already exists') ||
       error.message?.includes('409') ||
@@ -212,23 +211,25 @@ class NotificationService {
       error.response?.status === 409 ||
       error.isDuplicate === true ||
       error.name === 'DuplicateContactError';
-    
-    // Only send notifications for lead errors if they're not duplicates
-    if (!isDuplicateError) {
-      await this.sendWarning(
-        'Lead Processing Error',
-        `Failed to process lead: ${email}`,
-        null,
-        { 
-          email,
-          error: error.message
-        },
-        runId
-      );
-    } else {
-      // Log duplicate errors but don't send notifications
+
+    if (isDuplicateError) {
       log.info(`Duplicate lead error (no notification sent): ${email} - ${error.message}`);
+      return;
     }
+
+    const issue = error.response?.data?.message || error.message || 'Unknown error';
+    await this.sendError(
+      `HubSpot deal not created for ${email}`,
+      `The lead was not created as a HubSpot deal. ${issue}`,
+      error.stack,
+      {
+        email,
+        issue,
+        status: error.response?.status || null,
+        ...context
+      },
+      runId
+    );
   }
   
   // Handle connectivity issues

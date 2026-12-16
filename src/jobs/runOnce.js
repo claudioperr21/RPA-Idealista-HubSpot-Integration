@@ -13,6 +13,7 @@ const { startBatch, finishBatch, logDealAttempt } = require('../repo/hubspotAudi
 const { recordFileReceived, markFileProcessed, markFileDeadletter, selectFilesToDownload } = require('../repo/filesRepo');
 const { claimLead, markProcessed } = require('../repo/leadsRepo');
 const NotificationService = require('../services/notificationService');
+const { maybeSendDailyHealthEmail } = require('./dailyHealthEmail');
 
 function dealContext(lead) {
   const dealName = lead?.fullName ? `Idealista – ${lead.fullName}` : null;
@@ -237,7 +238,12 @@ function batchStatus(systemError, audit, errors) {
               }
 
               // Send notification for lead processing errors
-              await NotificationService.handleLeadError(lead.email, error, runId);
+              await NotificationService.handleLeadError(lead.email, error, runId, {
+                filename,
+                city: ctx.city,
+                pipelineId: ctx.pipelineId,
+                stageId: ctx.stageId
+              });
 
               throw error;
             }
@@ -305,6 +311,18 @@ function batchStatus(systemError, audit, errors) {
     if (runId) {
       await finishRun(runId, counters);
       await NotificationService.analyzeRunResults(runId, counters, errors);
+    }
+
+    try {
+      await maybeSendDailyHealthEmail(runId, {
+        dealsCreated: audit.dealsCreated,
+        dealsFailed: audit.dealsFailed,
+        dealsSkipped: audit.dealsSkipped,
+        filesSeen: audit.filesSeen,
+        systemError: systemError ? systemError.message : null
+      });
+    } catch (healthErr) {
+      log.error(`Daily health email failed: ${healthErr.message}`);
     }
   }
 })().catch(async (e) => {

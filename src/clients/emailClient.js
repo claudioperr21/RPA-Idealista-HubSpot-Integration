@@ -127,6 +127,27 @@ const emailTemplates = {
     `
   }),
 
+  health: (data) => ({
+    subject: `RPA daily health — ${data.title}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <div style="background-color: #e7f3ff; border: 1px solid #b6d4fe; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+          <h2 style="color: #084298; margin: 0;">RPA daily health</h2>
+        </div>
+        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 5px;">
+          <h3 style="color: #495057; margin-top: 0;">${data.title}</h3>
+          <p style="color: #6c757d;"><strong>Time:</strong> ${new Date().toISOString()}</p>
+          <div style="background-color: white; padding: 15px; border-radius: 5px; border-left: 4px solid #0d6efd;">
+            <p style="margin: 0; color: #495057;">${data.message}</p>
+          </div>
+          ${data.details ? `
+            <pre style="background-color: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; font-size: 12px;">${JSON.stringify(data.details, null, 2)}</pre>
+          ` : ''}
+        </div>
+      </div>
+    `
+  }),
+
   critical: (data) => ({
     subject: `${EMAIL_CONFIG.subject.critical} - ${data.title}`,
     html: `
@@ -205,7 +226,7 @@ async function sendEmail(type, data) {
     
   } catch (error) {
     log.error('Failed to send email notification:', error.message);
-    // Don't throw - we don't want email failures to crash the system
+    throw error;
   }
 }
 
@@ -222,9 +243,14 @@ async function sendCritical(title, message, stack = null, details = null, runId 
   return sendEmail('critical', { title, message, stack, details, runId });
 }
 
+async function sendHealth(title, message, details = null, runId = null) {
+  return sendEmail('health', { title, message, details, runId });
+}
+
 module.exports = {
   sendEmail,
   sendWarning,
   sendError,
-  sendCritical
+  sendCritical,
+  sendHealth
 };
