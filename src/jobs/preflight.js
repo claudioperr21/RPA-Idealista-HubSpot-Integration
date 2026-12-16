@@ -28,9 +28,13 @@ const { getSupabase } = require('../clients/supabaseClient');
   // Check Supabase connectivity
   async function checkSupabase() {
     const sb = getSupabase();
-    const { data, error } = await sb.from('runs').select('id').limit(1);
+    const { error } = await sb.from('runs').select('id').limit(1);
     if (error) throw error;
-    console.log('✅ Supabase reachable');
+    const { error: batchError } = await sb.from('hubspot_batches').select('id').limit(1);
+    if (batchError) throw batchError;
+    const { error: dealError } = await sb.from('hubspot_deals').select('id').limit(1);
+    if (dealError) throw dealError;
+    console.log('✅ Supabase reachable (runs, hubspot_batches, hubspot_deals)');
   }
   await checkSupabase();
 })().catch(err => {

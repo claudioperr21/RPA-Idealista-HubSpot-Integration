@@ -13,8 +13,8 @@ async function testEmailNotifications() {
   
   console.log('✅ Email notifications enabled');
   console.log(`📧 Provider: ${process.env.EMAIL_PROVIDER || 'gmail'}`);
-  console.log(`📧 From: ${process.env.EMAIL_FROM || 'rpa-alerts@nodeliving.es'}`);
-  console.log(`📧 To: claudio@nodeliving.es\n`);
+  console.log(`📧 From: ${process.env.EMAIL_FROM || 'tech@episode.life'}`);
+  console.log(`📧 To: ${process.env.EMAIL_TO || 'tech@episode.life'}\n`);
   
   try {
     // Test 1: Warning notification
@@ -90,7 +90,7 @@ async function testEmailNotifications() {
     console.log('  ✅ Connectivity error notification sent');
     
     console.log('\n🎉 ALL EMAIL NOTIFICATION TESTS COMPLETED SUCCESSFULLY!');
-    console.log('✅ Check claudio@nodeliving.es for test emails');
+    console.log(`✅ Check ${process.env.EMAIL_TO || 'tech@episode.life'} for test emails`);
     console.log('✅ All notification types working correctly');
     console.log('✅ Email templates rendering properly');
     console.log('✅ Cooldown system functioning');

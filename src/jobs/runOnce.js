@@ -3,21 +3,53 @@ const fs = require('fs');
 const { pullNewFiles } = require('../clients/ftpClient');
 const { parseFile } = require('../ingest/parseLeadFile');
 const { processLead } = require('../services/processLead');
+const routeLead = require('../services/routeLead');
 const { ensureContactProps, ensureDealProps } = require('../utils/hubspotSchema');
 const log = require('../utils/logger');
 const { createLimit } = require('../utils/concurrency');
 const { CONCURRENCY } = require('../config/constants');
 const { startRun, finishRun, logEvent } = require('../repo/runsRepo');
+const { startBatch, finishBatch, logDealAttempt } = require('../repo/hubspotAuditRepo');
 const { recordFileReceived, markFileProcessed, markFileDeadletter } = require('../repo/filesRepo');
 const { claimLead, markProcessed } = require('../repo/leadsRepo');
 const NotificationService = require('../services/notificationService');
 
+function dealContext(lead) {
+  const dealName = lead?.fullName ? `Idealista – ${lead.fullName}` : null;
+  try {
+    const route = routeLead(lead.ilc);
+    return {
+      city: route.city,
+      pipelineId: route.pipelineId != null ? String(route.pipelineId) : null,
+      stageId: route.stageId != null ? String(route.stageId) : null,
+      dealName
+    };
+  } catch {
+    return { city: null, pipelineId: null, stageId: null, dealName };
+  }
+}
+
+function batchStatus(systemError, audit, errors) {
+  const hadFileOrSystemError = Boolean(systemError) || errors.some(e => e.type === 'file' || e.type === 'system');
+  if (hadFileOrSystemError && audit.dealsCreated > 0) return 'partial';
+  if (hadFileOrSystemError) return 'failed';
+  if (audit.dealsFailed > 0 && audit.dealsCreated > 0) return 'partial';
+  if (audit.dealsFailed > 0) return 'failed';
+  return 'success';
+}
+
 (async function main() {
-  const runId = await startRun();
+  let runId = null;
+  let batchId = null;
+  let systemError = null;
   const counters = { new_files: 0, processed_files: 0, leads_claimed: 0, leads_skipped: 0, leads_failed: 0 };
+  const audit = { filesSeen: 0, leadsAttempted: 0, dealsCreated: 0, dealsFailed: 0, dealsSkipped: 0 };
   const errors = []; // Track errors for notification analysis
 
   try {
+    runId = await startRun();
+    batchId = await startBatch(runId);
+
     await ensureContactProps();
     await ensureDealProps();
     const inbox = path.resolve('data/inbox');
@@ -26,6 +58,7 @@ const NotificationService = require('../services/notificationService');
     [inbox, processed, dead].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
     const files = await pullNewFiles(inbox);
+    audit.filesSeen = files.length;
     if (!files.length) {
       log.info('No new files found on FTP.');
       await logEvent(runId, 'info', 'No new files found on FTP');
@@ -41,22 +74,37 @@ const NotificationService = require('../services/notificationService');
 
         const leads = parseFile(file);
         const limit = createLimit(CONCURRENCY);
-        
+
         // Process leads with idempotency
-        const results = await Promise.all(
+        await Promise.all(
           leads.map(async (lead) => {
+            let hash;
+            let recorded = false;
+            audit.leadsAttempted++;
             try {
               // Claim lead for processing (idempotency)
-              const { claimed, hash } = await claimLead({
+              const claim = await claimLead({
                 email: lead.email,
                 leadDateISO: lead.leadDateISO,
                 ilc: lead.ilc,
                 route: lead.route || 'unknown'
               });
+              hash = claim.hash;
 
-              if (!claimed) {
+              if (!claim.claimed) {
                 counters.leads_skipped++;
+                audit.dealsSkipped++;
+                recorded = true;
                 await logEvent(runId, 'info', 'Lead skipped (duplicate)', { email: lead.email, hash });
+                await logDealAttempt({
+                  batchId, runId, hash, filename, lead,
+                  ...dealContext(lead),
+                  email: lead.email,
+                  leadHash: hash,
+                  propertyReference: lead.propertyId || lead.propertyReference,
+                  status: 'skipped',
+                  reason: 'duplicate'
+                });
                 return { skipped: true, lead };
               }
 
@@ -65,34 +113,71 @@ const NotificationService = require('../services/notificationService');
 
               // Process lead
               const result = await limit.run(() => processLead(lead));
-              
+              const ctx = dealContext(lead);
+              const base = {
+                batchId, runId, hash, filename, lead,
+                email: lead.email,
+                leadHash: hash,
+                city: result.route || ctx.city,
+                pipelineId: ctx.pipelineId,
+                stageId: ctx.stageId,
+                dealName: ctx.dealName,
+                propertyReference: lead.propertyId || lead.propertyReference,
+                contactId: result.contactId != null ? String(result.contactId) : null,
+                dealId: result.dealId != null ? String(result.dealId) : null,
+                details: result.activeDeals
+                  ? { activeDealIds: result.activeDeals.map(d => d.id) }
+                  : null
+              };
+
               // Check if lead was skipped due to duplicate
               if (result.skipped && result.reason === 'duplicate_contact') {
                 counters.leads_skipped++;
-                await logEvent(runId, 'info', 'Lead skipped (duplicate contact)', { 
-                  email: lead.email, 
+                audit.dealsSkipped++;
+                recorded = true;
+                await logEvent(runId, 'info', 'Lead skipped (duplicate contact)', {
+                  email: lead.email,
                   hash,
-                  reason: result.reason 
+                  reason: result.reason
                 });
+                await logDealAttempt({ ...base, status: 'skipped', reason: result.reason });
                 return { skipped: true, lead, reason: result.reason };
               }
-              
+
+              if (result.skipped) {
+                audit.dealsSkipped++;
+                recorded = true;
+                await logDealAttempt({
+                  ...base,
+                  status: 'skipped',
+                  reason: result.reason || 'already_seen'
+                });
+              } else if (result.dealId) {
+                audit.dealsCreated++;
+                recorded = true;
+                await logDealAttempt({ ...base, status: 'success', reason: null });
+              } else {
+                audit.dealsFailed++;
+                recorded = true;
+                await logDealAttempt({ ...base, status: 'failed', reason: 'no_deal_created' });
+              }
+
               // Mark as processed
-              await markProcessed(hash, { 
-                contactId: result.contactId, 
-                dealId: result.dealId 
+              await markProcessed(hash, {
+                contactId: result.contactId,
+                dealId: result.dealId
               });
 
-              await logEvent(runId, 'info', 'Lead processed successfully', { 
-                email: lead.email, 
-                contactId: result.contactId, 
-                dealId: result.dealId 
+              await logEvent(runId, 'info', 'Lead processed successfully', {
+                email: lead.email,
+                contactId: result.contactId,
+                dealId: result.dealId
               });
 
               return result;
             } catch (error) {
               // Check if this is a duplicate-related error
-              const isDuplicateError = 
+              const isDuplicateError =
                 error.message?.includes('duplicate') ||
                 error.message?.includes('already exists') ||
                 error.message?.includes('409') ||
@@ -100,29 +185,60 @@ const NotificationService = require('../services/notificationService');
                 error.response?.status === 409 ||
                 error.isDuplicate === true ||
                 error.name === 'DuplicateContactError';
-              
+
+              const ctx = dealContext(lead);
               if (isDuplicateError) {
                 // Count as skipped for duplicates, not as failed
                 counters.leads_skipped++;
-                await logEvent(runId, 'info', 'Lead skipped (duplicate error)', { 
-                  email: lead.email, 
+                if (!recorded) {
+                  audit.dealsSkipped++;
+                  await logDealAttempt({
+                    batchId, runId, filename, lead,
+                    email: lead.email,
+                    leadHash: hash,
+                    ...ctx,
+                    propertyReference: lead.propertyId || lead.propertyReference,
+                    status: 'skipped',
+                    reason: 'duplicate_error',
+                    error: { message: error.message }
+                  });
+                }
+                await logEvent(runId, 'info', 'Lead skipped (duplicate error)', {
+                  email: lead.email,
                   hash,
-                  error: error.message 
+                  error: error.message
                 });
                 return { skipped: true, lead, reason: 'duplicate_error' };
               }
-              
+
               // Handle actual failures
               counters.leads_failed++;
               errors.push({ type: 'lead', email: lead.email, error: error.message });
-              await logEvent(runId, 'error', 'Lead processing failed', { 
-                email: lead.email, 
-                error: error.message 
+              await logEvent(runId, 'error', 'Lead processing failed', {
+                email: lead.email,
+                error: error.message
               });
-              
+              if (!recorded) {
+                audit.dealsFailed++;
+                await logDealAttempt({
+                  batchId, runId, filename, lead,
+                  email: lead.email,
+                  leadHash: hash,
+                  ...ctx,
+                  propertyReference: lead.propertyId || lead.propertyReference,
+                  status: 'failed',
+                  reason: 'hubspot_error',
+                  error: {
+                    message: error.message,
+                    status: error.response?.status || null,
+                    body: error.response?.data || null
+                  }
+                });
+              }
+
               // Send notification for lead processing errors
               await NotificationService.handleLeadError(lead.email, error, runId);
-              
+
               throw error;
             }
           })
@@ -133,7 +249,7 @@ const NotificationService = require('../services/notificationService');
         counters.processed_files++;
         fs.renameSync(file, path.join(processed, filename));
         log.info(`Moved to processed: ${filename}`);
-        
+
       } catch (e) {
         // Mark file as deadletter
         errors.push({ type: 'file', filename, error: e.message });
@@ -141,35 +257,59 @@ const NotificationService = require('../services/notificationService');
         const errPath = path.join(dead, filename + '.error.json');
         fs.writeFileSync(errPath, JSON.stringify({ message: e.message, stack: e.stack }, null, 2));
         log.error(`File failed → ${errPath}`);
-        await logEvent(runId, 'error', 'File processing failed', { 
-          filename, 
-          error: e.message 
+        await logEvent(runId, 'error', 'File processing failed', {
+          filename,
+          error: e.message
         });
-        
+
         // Send notification for file processing errors
         await NotificationService.handleFileError(filename, e, runId);
       }
     }
   } catch (err) {
+    systemError = err;
     errors.push({ type: 'system', error: err.message });
-    await logEvent(runId, 'error', 'runOnce failure', { 
-      message: err.message, 
-      stack: err.stack 
-    });
-    
-    // Send notification for system errors
-    await NotificationService.handleSystemError(err, { runId, counters }, runId);
-    
+    if (runId) {
+      await logEvent(runId, 'error', 'runOnce failure', {
+        message: err.message,
+        stack: err.stack
+      });
+      await NotificationService.handleSystemError(err, { runId, counters }, runId);
+    }
+
     throw err;
   } finally {
-    await finishRun(runId, counters);
-    
-    // Analyze run results and send appropriate notifications
-    await NotificationService.analyzeRunResults(runId, counters, errors);
+    if (batchId) {
+      try {
+        await finishBatch(batchId, {
+          status: batchStatus(systemError, audit, errors),
+          filesSeen: audit.filesSeen,
+          leadsAttempted: audit.leadsAttempted,
+          dealsCreated: audit.dealsCreated,
+          dealsFailed: audit.dealsFailed,
+          dealsSkipped: audit.dealsSkipped,
+          error: systemError ? systemError.message : null,
+          summary: {
+            new_files: counters.new_files,
+            processed_files: counters.processed_files,
+            leads_claimed: counters.leads_claimed,
+            leads_skipped: counters.leads_skipped,
+            leads_failed: counters.leads_failed
+          }
+        });
+      } catch (auditErr) {
+        log.error(`Failed to close HubSpot batch ${batchId}: ${auditErr.message}`);
+      }
+    }
+
+    if (runId) {
+      await finishRun(runId, counters);
+      await NotificationService.analyzeRunResults(runId, counters, errors);
+    }
   }
 })().catch(async (e) => {
   log.error(e);
-  
+
   // Send critical notification for unhandled errors
   await NotificationService.sendCritical(
     'Unhandled System Error',
@@ -178,6 +318,6 @@ const NotificationService = require('../services/notificationService');
     { error: e.message },
     null
   );
-  
+
   process.exit(1);
 });

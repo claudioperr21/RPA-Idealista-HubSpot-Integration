@@ -3,8 +3,8 @@ const log = require('../utils/logger');
 
 // Email configuration
 const EMAIL_CONFIG = {
-  from: process.env.EMAIL_FROM || 'rpa-alerts@nodeliving.es',
-  to: 'claudio@nodeliving.es',
+  from: process.env.EMAIL_FROM || 'tech@episode.life',
+  to: process.env.EMAIL_TO || 'tech@episode.life',
   subject: {
     warning: '⚠️ RPA System Warning',
     error: '🚨 RPA System Error',
@@ -23,7 +23,7 @@ function getTransporter() {
          service: 'gmail',
          auth: {
            user: process.env.EMAIL_USER,
-           pass: process.env.EMAIL_APP_PASSWORD // Gmail App Password
+           pass: (process.env.EMAIL_APP_PASSWORD || '').replace(/\s+/g, '')
          }
        });
      } else if (emailProvider === 'smtp') {

@@ -75,6 +75,16 @@ npm run preflight  # Verify HubSpot properties
 npm run once       # Process one batch of files
 ```
 
+### Production (Render Cron)
+
+The live job is Render cron `crn-dch9moflot8c73admbhg`. Each run executes one pass and exits:
+
+```bash
+npm run once
+```
+
+Schedule: `*/30 * * * *` UTC. Alerts go to `tech@episode.life`.
+
 ### Production (Fly.io)
 
 ```bash
@@ -181,9 +191,10 @@ The application logs all operations with timestamps and error details. Check log
 
 We persist idempotency keys, file audit, and per-run metrics in Supabase.
 
-- URL: `https://ihcnsetvkeqiarvplnno.supabase.co`
-- Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Fly secrets only)
+- URL: `https://yckxylhahftcyuflyvwn.supabase.co`
+- Env: `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`)
 - Schema: `docs/sql/supabase_schema.sql`
+- Deal audit: `docs/sql/hubspot_audit.sql` (`hubspot_batches`, `hubspot_deals`)
 
 ### Idempotency
 `sha256(email|leadDateISO|ilc)` → stored in `leads.hash`. If a duplicate arrives, we skip processing.
@@ -196,7 +207,7 @@ We persist idempotency keys, file audit, and per-run metrics in Supabase.
 
 ## Email Notifications
 
-The system sends automated email notifications to `claudio@nodeliving.es` for warnings and errors.
+The system sends automated email notifications to `tech@episode.life` for warnings and errors.
 
 ### Notification Types
 
@@ -216,11 +227,12 @@ EMAIL_ENABLED=true
 EMAIL_PROVIDER=gmail
 
 # Gmail configuration
-EMAIL_USER=your-email@gmail.com
+EMAIL_USER=tech@episode.life
+EMAIL_TO=tech@episode.life
 EMAIL_APP_PASSWORD=your-gmail-app-password
 
 # From address
-EMAIL_FROM=rpa-alerts@nodeliving.es
+EMAIL_FROM=tech@episode.life
 
 # Notification thresholds
 NOTIFICATION_COOLDOWN_MINUTES=30

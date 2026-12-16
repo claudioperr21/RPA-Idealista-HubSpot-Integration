@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 
@@ -20,5 +20,6 @@ ENV NODE_ENV=production
 # Expose port
 EXPOSE 8080
 
-# Start the application
-CMD ["node", "-r", "dotenv/config", "src/jobs/schedule.js"]
+# One Idealista pass, then exit. Render Cron starts this image on a schedule.
+# Fly keeps the long-running loop via fly.toml: node src/jobs/schedule.js
+CMD ["node", "-r", "dotenv/config", "src/jobs/runOnce.js"]
