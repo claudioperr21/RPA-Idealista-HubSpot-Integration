@@ -13,10 +13,8 @@ const REQUIRED_CONTACT_PROPS = [
   LEAD_ORIGIN_PROP
 ];
 
-const BCN_COMMUNITY_EXPECTED = [
-  "Monumental", "Sagrada Familia", "Poblenou", "La Pedrera",
-  "Sant Antoni", "Tetuan", "Poble Sec", "Park Güell", "Gracia", "Parlament"
-];
+const { HUBSPOT_COMMUNITY_OPTIONS } = require("../config/bcnCommunityMap");
+const BCN_COMMUNITY_EXPECTED = HUBSPOT_COMMUNITY_OPTIONS;
 
 const REQUIRED_DEAL_PROPS = [
   "dealname", "amount", "hubspot_owner_id", "pipeline", "dealstage"

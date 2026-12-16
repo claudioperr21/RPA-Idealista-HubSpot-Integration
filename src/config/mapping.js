@@ -5,6 +5,7 @@ const BCN = require("./bcnContactProps");
 const BCN_MAPPING = require("./bcnValueMapping");
 const BOI_VALUE = process.env.BUILDING_OF_INTEREST_BCN_VALUE || "Barcelona Boutique";
 const { getPropertyDetails } = require("./propertyReferenceLookup");
+const { toHubspotCommunity } = require("./bcnCommunityMap");
 const log = require("../utils/logger");
 
 module.exports = {
@@ -44,8 +45,13 @@ module.exports = {
       if (propertyDetails) {
         // Use lookup table data if available
         if (propertyDetails.community) {
-          props[BCN.COMMUNITY_PREF] = propertyDetails.community;
-          log.info(`[BCN CONTACT DEBUG] Set Community Preference: ${propertyDetails.community}`);
+          const community = toHubspotCommunity(propertyDetails.community);
+          if (community) {
+            props[BCN.COMMUNITY_PREF] = community;
+            log.info(`[BCN CONTACT DEBUG] Set Community Preference: ${propertyDetails.community} -> ${community}`);
+          } else {
+            log.info(`[BCN CONTACT DEBUG] No HubSpot option for community "${propertyDetails.community}"`);
+          }
         }
         if (propertyDetails.unitType) {
           const mappedUnitType = BCN_MAPPING.mapUnitType(propertyDetails.unitType);
@@ -56,8 +62,13 @@ module.exports = {
         log.info(`[BCN CONTACT DEBUG] No property details found, trying fallback values`);
         // Fallback to parsed data from customerReference
         if (lead.communityPreference) {
-          props[BCN.COMMUNITY_PREF] = lead.communityPreference;
-          log.info(`[BCN CONTACT DEBUG] Set Community Preference (fallback): ${lead.communityPreference}`);
+          const community = toHubspotCommunity(lead.communityPreference);
+          if (community) {
+            props[BCN.COMMUNITY_PREF] = community;
+            log.info(`[BCN CONTACT DEBUG] Set Community Preference (fallback): ${lead.communityPreference} -> ${community}`);
+          } else {
+            log.info(`[BCN CONTACT DEBUG] No HubSpot option for community "${lead.communityPreference}"`);
+          }
         }
         if (lead.bcn_unit_type_preferred) {
           const mappedUnitType = BCN_MAPPING.mapUnitType(lead.bcn_unit_type_preferred);

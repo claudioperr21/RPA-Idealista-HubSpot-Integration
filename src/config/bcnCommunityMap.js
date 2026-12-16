@@ -103,8 +103,47 @@ function resolveUnitTypeFromRef(ref) {
   return null;
 }
 
+// Live option values on contact property bcn__community_preference.
+const HUBSPOT_COMMUNITY_OPTIONS = [
+  "The Monumental Episode",
+  "The Poblenou Episode",
+  "The Provenza Episode",
+  "The Sant Antoni Episode",
+  "The Poble Sec Episode",
+  "The Diagonal Episode",
+  "The Gracia Episode",
+  "The Verdaguer Episode",
+  "The Sant Joan Episode",
+  "The Sagrada Familia Episode",
+  "The Parlament Episode",
+  "No preference"
+];
+
+const HUBSPOT_COMMUNITY_BY_NAME = {
+  "Monumental": "The Monumental Episode",
+  "Poblenou": "The Poblenou Episode",
+  "Provenza": "The Provenza Episode",
+  "Sant Antoni": "The Sant Antoni Episode",
+  "Poble Sec": "The Poble Sec Episode",
+  "Diagonal": "The Diagonal Episode",
+  "Gracia": "The Gracia Episode",
+  "Verdaguer": "The Verdaguer Episode",
+  "Sant Joan": "The Sant Joan Episode",
+  "Sagrada Familia": "The Sagrada Familia Episode",
+  "Parlament": "The Parlament Episode",
+  "No preference": "No preference"
+};
+
+function toHubspotCommunity(value) {
+  if (!value) return null;
+  if (HUBSPOT_COMMUNITY_OPTIONS.includes(value)) return value;
+  return HUBSPOT_COMMUNITY_BY_NAME[value] || null;
+}
+
 module.exports = { 
   COMMUNITY_MAP, 
+  HUBSPOT_COMMUNITY_OPTIONS,
   resolveCommunityFromRef,
-  resolveUnitTypeFromRef 
+  resolveUnitTypeFromRef,
+  toHubspotCommunity
 };
