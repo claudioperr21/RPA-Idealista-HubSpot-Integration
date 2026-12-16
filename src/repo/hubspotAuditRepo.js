@@ -58,4 +58,38 @@ async function finishBatch(batchId, { status, filesSeen, leadsAttempted, dealsCr
   if (updateError) throw updateError;
 }
 
-module.exports = { startBatch, logDealAttempt, finishBatch };
+async function leadFailedBefore(leadHash) {
+  try {
+    const supabase = getSupabase();
+    const { data, error } = await supabase
+      .from('hubspot_deals')
+      .select('id')
+      .eq('lead_hash', leadHash)
+      .eq('status', 'failed')
+      .limit(1);
+    if (error) throw error;
+    return data.length > 0;
+  } catch (err) {
+    log.error(`Could not check earlier failures for lead ${leadHash}: ${err.message}`);
+    return false;
+  }
+}
+
+async function previousBatchError(batchId) {
+  try {
+    const supabase = getSupabase();
+    const { data, error } = await supabase
+      .from('hubspot_batches')
+      .select('error')
+      .lt('id', batchId)
+      .order('id', { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    return data[0]?.error || null;
+  } catch (err) {
+    log.error(`Could not read the previous batch error: ${err.message}`);
+    return null;
+  }
+}
+
+module.exports = { startBatch, logDealAttempt, finishBatch, leadFailedBefore, previousBatchError };

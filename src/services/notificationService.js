@@ -218,9 +218,15 @@ class NotificationService {
     }
 
     const issue = error.response?.data?.message || error.message || 'Unknown error';
+    const title = context.dealId
+      ? `HubSpot deal ${context.dealId} for ${email} needs attention`
+      : `HubSpot deal not created for ${email}`;
+    const summary = context.dealId
+      ? `The deal was created, but a later step failed. ${issue}`
+      : `The lead was not created as a HubSpot deal. It will be retried on the next run. ${issue}`;
     await this.sendError(
-      `HubSpot deal not created for ${email}`,
-      `The lead was not created as a HubSpot deal. ${issue}`,
+      title,
+      summary,
       error.stack,
       {
         email,
@@ -251,7 +257,6 @@ class NotificationService {
     await this.sendWarning(
       'Performance Warning',
       `${metric} exceeded threshold: ${value} > ${threshold}`,
-      null,
       { 
         metric,
         value,

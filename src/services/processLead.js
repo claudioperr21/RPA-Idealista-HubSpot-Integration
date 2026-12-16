@@ -54,7 +54,12 @@ async function processLead(lead) {
 
     const dealId = deal.id || deal.objectId;
 
-    await hub.associateDealToContact(dealId, contactId);
+    try {
+      await hub.associateDealToContact(dealId, contactId);
+    } catch (associationError) {
+      associationError.dealId = dealId;
+      throw associationError;
+    }
     log.info(`Deal ${dealId} associated with contact ${contactId}`);
 
     log.info(`Processed lead: contact ${contactId} ↔ deal ${dealId} (${route.city})`);

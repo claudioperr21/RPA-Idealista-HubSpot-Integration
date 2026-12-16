@@ -38,4 +38,15 @@ async function markProcessed(hash, { contactId, dealId }) {
   if (error) throw error;
 }
 
-module.exports = { hashLead, claimLead, markProcessed };
+// Unclaim a lead that failed before any deal existed, so the next run retries it.
+async function releaseLead(hash) {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from('leads')
+    .delete()
+    .eq('hash', hash)
+    .is('processed_at', null);
+  if (error) throw error;
+}
+
+module.exports = { hashLead, claimLead, markProcessed, releaseLead };

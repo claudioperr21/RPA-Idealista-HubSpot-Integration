@@ -31,9 +31,20 @@ async function retryable(fn, retries = RETRY_ATTEMPTS) {
 
 const EXISTING_CONTACT_PROPS = 'email,bcn__fecha_de_contacto__manual_';
 
-// The contacts list endpoint ignores `q`, so a 409 must be resolved by ID or by email as idProperty.
+function isExistingContactConflict(err) {
+  const status = err.response?.status;
+  const message = err.response?.data?.message || '';
+  return status === 409 || (status === 400 && /propertyName=email\b[\s\S]*already has that value/.test(message));
+}
+
+function conflictingContactId(err) {
+  const message = err.response?.data?.message || '';
+  return message.match(/Existing ID: (\d+)/)?.[1] || message.match(/(\d+) already has that value/)?.[1] || null;
+}
+
+// The contacts list endpoint ignores `q`, so a conflict must be resolved by ID or by email as idProperty.
 async function findExistingContact(email, conflict) {
-  const existingId = conflict.response?.data?.message?.match(/Existing ID: (\d+)/)?.[1];
+  const existingId = conflictingContactId(conflict);
   if (existingId) {
     const { data } = await hub.get(`/crm/v3/objects/contacts/${existingId}`, {
       params: { properties: EXISTING_CONTACT_PROPS }
@@ -52,7 +63,7 @@ async function upsertContact(properties) {
       const { data } = await hub.post('/crm/v3/objects/contacts', { properties });
       return data;
     } catch (err) {
-      if (err.response?.status === 409) {
+      if (isExistingContactConflict(err)) {
         const existing = await findExistingContact(properties.email, err);
         const id = existing?.id;
         if (!id) throw err;

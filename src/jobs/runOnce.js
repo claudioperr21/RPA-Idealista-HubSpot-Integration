@@ -9,9 +9,9 @@ const log = require('../utils/logger');
 const { createLimit } = require('../utils/concurrency');
 const { CONCURRENCY } = require('../config/constants');
 const { startRun, finishRun, logEvent } = require('../repo/runsRepo');
-const { startBatch, finishBatch, logDealAttempt } = require('../repo/hubspotAuditRepo');
-const { recordFileReceived, markFileProcessed, markFileDeadletter, selectFilesToDownload } = require('../repo/filesRepo');
-const { claimLead, markProcessed } = require('../repo/leadsRepo');
+const { startBatch, finishBatch, logDealAttempt, leadFailedBefore, previousBatchError } = require('../repo/hubspotAuditRepo');
+const { recordFileReceived, markFileProcessed, markFileDeadletter, fileStatus, selectFilesToDownload } = require('../repo/filesRepo');
+const { claimLead, markProcessed, releaseLead } = require('../repo/leadsRepo');
 const NotificationService = require('../services/notificationService');
 const { maybeSendDailyHealthEmail } = require('./dailyHealthEmail');
 
@@ -48,6 +48,7 @@ function batchStatus(systemError, audit, errors) {
   const errors = []; // Track errors for notification analysis
 
   try {
+    log.info(`RPA build ${process.env.RENDER_GIT_COMMIT || 'local'}`);
     runId = await startRun();
     batchId = await startBatch(runId);
 
@@ -81,6 +82,7 @@ function batchStatus(systemError, audit, errors) {
           leads.map(async (lead) => {
             let hash;
             let recorded = false;
+            let createdDealId = null;
             audit.leadsAttempted++;
             try {
               // Claim lead for processing (idempotency)
@@ -114,6 +116,7 @@ function batchStatus(systemError, audit, errors) {
 
               // Process lead
               const result = await limit.run(() => processLead(lead));
+              createdDealId = result.dealId || null;
               const ctx = dealContext(lead);
               const base = {
                 batchId, runId, hash, filename, lead,
@@ -213,12 +216,14 @@ function batchStatus(systemError, audit, errors) {
               }
 
               // Handle actual failures
+              if (createdDealId && !error.dealId) error.dealId = createdDealId;
               counters.leads_failed++;
               errors.push({ type: 'lead', email: lead.email, error: error.message });
               await logEvent(runId, 'error', 'Lead processing failed', {
                 email: lead.email,
                 error: error.message
               });
+              const reportedBefore = hash ? await leadFailedBefore(hash) : false;
               if (!recorded) {
                 audit.dealsFailed++;
                 await logDealAttempt({
@@ -226,6 +231,7 @@ function batchStatus(systemError, audit, errors) {
                   email: lead.email,
                   leadHash: hash,
                   ...ctx,
+                  dealId: error.dealId ? String(error.dealId) : null,
                   propertyReference: lead.propertyId || lead.propertyReference,
                   status: 'failed',
                   reason: 'hubspot_error',
@@ -237,14 +243,26 @@ function batchStatus(systemError, audit, errors) {
                 });
               }
 
-              // Send notification for lead processing errors
-              await NotificationService.handleLeadError(lead.email, error, runId, {
-                filename,
-                city: ctx.city,
-                pipelineId: ctx.pipelineId,
-                stageId: ctx.stageId
-              });
+              // A deal that already exists must not be created again on retry.
+              if (hash && !error.dealId) {
+                try {
+                  await releaseLead(hash);
+                } catch (releaseErr) {
+                  log.error(`Could not release lead ${lead.email} for retry: ${releaseErr.message}`);
+                }
+              }
 
+              if (!reportedBefore) {
+                await NotificationService.handleLeadError(lead.email, error, runId, {
+                  filename,
+                  city: ctx.city,
+                  pipelineId: ctx.pipelineId,
+                  stageId: ctx.stageId,
+                  dealId: error.dealId ? String(error.dealId) : null
+                });
+              }
+
+              error.leadFailure = true;
               throw error;
             }
           })
@@ -257,7 +275,8 @@ function batchStatus(systemError, audit, errors) {
         log.info(`Moved to processed: ${filename}`);
 
       } catch (e) {
-        // Mark file as deadletter
+        // Lead failures are emailed per lead; other file errors only the first time.
+        const reported = e.leadFailure || (await fileStatus(filename)) === 'deadletter';
         errors.push({ type: 'file', filename, error: e.message });
         await markFileDeadletter(filename, { message: e.message, stack: e.stack });
         const errPath = path.join(dead, filename + '.error.json');
@@ -268,8 +287,9 @@ function batchStatus(systemError, audit, errors) {
           error: e.message
         });
 
-        // Send notification for file processing errors
-        await NotificationService.handleFileError(filename, e, runId);
+        if (!reported) {
+          await NotificationService.handleFileError(filename, e, runId);
+        }
       }
     }
   } catch (err) {
@@ -280,7 +300,11 @@ function batchStatus(systemError, audit, errors) {
         message: err.message,
         stack: err.stack
       });
-      await NotificationService.handleSystemError(err, { runId, counters }, runId);
+      const repeated = batchId && (await previousBatchError(batchId)) === err.message;
+      if (!repeated) {
+        await NotificationService.handleSystemError(err, { runId, counters }, runId);
+      }
+      err.reported = true;
     }
 
     throw err;
@@ -310,7 +334,6 @@ function batchStatus(systemError, audit, errors) {
 
     if (runId) {
       await finishRun(runId, counters);
-      await NotificationService.analyzeRunResults(runId, counters, errors);
     }
 
     try {
@@ -328,14 +351,15 @@ function batchStatus(systemError, audit, errors) {
 })().catch(async (e) => {
   log.error(e);
 
-  // Send critical notification for unhandled errors
-  await NotificationService.sendCritical(
-    'Unhandled System Error',
-    'The RPA system encountered an unhandled error and is shutting down',
-    e.stack,
-    { error: e.message },
-    null
-  );
+  if (!e.reported) {
+    await NotificationService.sendCritical(
+      'Unhandled System Error',
+      'The RPA system encountered an unhandled error and is shutting down',
+      e.stack,
+      { error: e.message },
+      null
+    );
+  }
 
   process.exit(1);
 });

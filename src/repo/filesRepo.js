@@ -26,6 +26,21 @@ async function markFileDeadletter(filename, errorObj) {
     .eq('filename', filename);
 }
 
+async function fileStatus(filename) {
+  try {
+    const supabase = getSupabase();
+    const { data, error } = await supabase
+      .from('files')
+      .select('status')
+      .eq('filename', filename)
+      .limit(1);
+    if (error) throw error;
+    return data[0]?.status || null;
+  } catch {
+    return null;
+  }
+}
+
 // Idealista names files <ilc>_<YYYYMMDD>_<HHMMSS>.json
 function parseLeadFilename(name) {
   const match = name.match(/^([^_]+)_(\d{8})_(\d{6})\./);
@@ -99,6 +114,7 @@ module.exports = {
   recordFileReceived,
   markFileProcessed,
   markFileDeadletter,
+  fileStatus,
   parseLeadFilename,
   selectFilesToDownload
 };

@@ -71,6 +71,7 @@ async function collectHealth(runSummary) {
 
   return {
     status: failed.length ? 'issues' : 'healthy',
+    build: process.env.RENDER_GIT_COMMIT || null,
     checks,
     failed,
     run: runSummary || null
