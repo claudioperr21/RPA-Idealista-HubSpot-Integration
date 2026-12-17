@@ -10,6 +10,9 @@ describe('FTP Client', () => {
   let mockDownloadTo;
 
   beforeEach(() => {
+    delete process.env.FTP_TIMEOUT_MS;
+    delete process.env.FTP_MAX_ATTEMPTS;
+    delete process.env.FTP_RETRY_DELAY_MS;
     // Reset mocks
     jest.clearAllMocks();
     
@@ -47,6 +50,8 @@ describe('FTP Client', () => {
 
       const localInbox = './tests/data/inbox';
       const result = await pullNewFiles(localInbox);
+
+      expect(ftp.Client).toHaveBeenCalledWith(120000);
 
       // Verify FTP connection
       expect(mockClient.access).toHaveBeenCalledWith({
@@ -139,6 +144,38 @@ describe('FTP Client', () => {
       
       await expect(pullNewFiles(localInbox)).rejects.toThrow('Download failed');
       expect(mockClient.close).toHaveBeenCalled();
+    });
+
+    it('retries a stalled data socket and then downloads', async () => {
+      process.env.FTP_RETRY_DELAY_MS = '0';
+      process.env.FTP_MAX_ATTEMPTS = '3';
+      mockList
+        .mockRejectedValueOnce(new Error('Timeout (data socket)'))
+        .mockResolvedValue([{ name: 'leads1.json', isFile: true }]);
+      mockDownloadTo.mockResolvedValue();
+
+      const result = await pullNewFiles('./tests/data/inbox');
+
+      expect(mockClient.access).toHaveBeenCalledTimes(2);
+      expect(mockClient.close).toHaveBeenCalledTimes(2);
+      expect(result).toHaveLength(1);
+    });
+
+    it('does not retry a login failure', async () => {
+      process.env.FTP_MAX_ATTEMPTS = '3';
+      mockClient.access.mockRejectedValue(new Error('530 Login incorrect'));
+
+      await expect(pullNewFiles('./tests/data/inbox')).rejects.toThrow('530 Login incorrect');
+      expect(mockClient.access).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up after repeated control socket timeouts', async () => {
+      process.env.FTP_RETRY_DELAY_MS = '0';
+      process.env.FTP_MAX_ATTEMPTS = '3';
+      mockClient.access.mockRejectedValue(new Error('Timeout (control socket)'));
+
+      await expect(pullNewFiles('./tests/data/inbox')).rejects.toThrow('Timeout (control socket)');
+      expect(mockClient.access).toHaveBeenCalledTimes(3);
     });
 
     it('should use custom remote directory when specified', async () => {

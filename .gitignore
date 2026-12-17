@@ -5,3 +5,6 @@ data/processed/*
 data/deadletter/*
 data/.ledger.json
 *.log
+
+# Local Idealista reference exports (mapped data lives in src/config/propertyReferenceLookup.js)
+*.csv
